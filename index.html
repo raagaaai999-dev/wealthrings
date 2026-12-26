@@ -4,15 +4,625 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WealthRings</title>
+<meta name="description" content="See your household's wealth, year by year.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' fill='none' stroke='%231b5e3a' stroke-width='2.5'%3E%3Ccircle cx='15' cy='15' r='13'/%3E%3Ccircle cx='14' cy='15.5' r='8'/%3E%3Ccircle cx='13.5' cy='16' r='3'/%3E%3C/svg%3E">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.6.4/chart.umd.min.js" integrity="sha512-pnU17Y0qR5fo5oyWmlxHg/7wlUhRfnsjjuDmPzWm4e4xowQ/dj/soMhdcbaJLOWE068+EDY1wpMwtvU0dPZtdQ==" crossorigin="anonymous"></script>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 24px; text-align: center; font-family: system-ui, sans-serif; background: #f6f7f4; color: #1d2b22; }
-  h1 { margin: 0 0 8px; }
-  p { margin: 0; line-height: 1.5; }
+:root {
+  color-scheme: light;
+  --bg: #f4f6f2; --card: #fff; --line: #e1e6df; --text: #17231c; --muted: #5a665e;
+  --brand: #1b5e3a; --chart: #1f7a4a; --income: #257de0; --expense: #f47230; --error: #a32a2a;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 18px; }
+h2 { font-size: 17px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #8fc3a6; outline-offset: 2px; }
+.wrap { max-width: 1160px; margin: auto; padding: 0 24px; }
+header.wrap { display: flex; align-items: center; gap: 10px; padding-block: 16px; }
+header svg { width: 30px; flex: none; }
+a { color: var(--brand); }
+.pill { margin-left: auto; font-size: 13px; color: var(--muted); border: 1px solid #c9d1c8; border-radius: 20px; padding: 3px 12px; }
+main { display: grid; gap: 16px; }
+main > * { min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+.hero { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 28px; align-items: center; }
+.big { font-size: 50px; font-weight: 650; line-height: 1.15; letter-spacing: -.5px; }
+.change { font-weight: 600; margin-bottom: 10px; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.canvas { position: relative; height: 250px; }
+.btn { background: var(--brand); color: #fff; border: 1px solid var(--brand); border-radius: 9px; padding: 10px 16px; font-weight: 600; font-size: 15px; }
+.btn.alt { background: #fff; color: var(--brand); }
+.btn:disabled { opacity: .6; cursor: wait; }
+.link { background: none; border: 0; padding: 6px 2px; color: var(--brand); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+textarea, input, select { width: 100%; border: 1px solid #aeb9b0; border-radius: 9px; padding: 10px 12px; background: #fff; }
+select.year { width: auto; padding: 6px 10px; }
+textarea { display: block; margin-top: 10px; resize: vertical; min-height: 52px; }
+.status { font-size: 14px; margin-top: 10px; min-height: 20px; }
+.status.error, .form-error { color: var(--error); }
+.sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.sheet .total { font-size: 28px; font-weight: 650; }
+.group { border-top: 1px solid var(--line); }
+.group summary { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 13px 0; cursor: pointer; list-style: none; font-weight: 600; }
+.group summary::-webkit-details-marker { display: none; }
+.group summary::before { content: "›"; font-size: 20px; line-height: 1; color: var(--muted); transition: transform .15s; }
+.group[open] summary::before { transform: rotate(90deg); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.acct { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #edf0eb; padding: 10px 0 10px 22px; }
+.acct:hover { background: var(--bg); }
+.acct .edit { display: block; font-size: 13px; color: var(--brand); text-decoration: underline; text-underline-offset: 2px; }
+.empty { padding: 4px 0 14px 22px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 5px 0 14px; }
+.key:first-child { margin-left: 0; }
+.more { margin-top: 12px; }
+.more > summary { cursor: pointer; color: var(--brand); font-weight: 600; font-size: 14px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+th, td { padding: 7px 8px; text-align: right; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+thead th { border-top: 0; color: var(--muted); font-weight: 600; }
+footer.wrap { padding-block: 20px 36px; }
+dialog { border: 0; border-radius: 16px; padding: 22px; width: min(460px, calc(100vw - 32px)); color: var(--text); }
+dialog::backdrop { background: rgb(20 35 26 / .45); }
+dialog label { display: block; font-size: 14px; font-weight: 600; margin-top: 12px; }
+dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size: 16px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.form-error { font-size: 14px; margin-top: 10px; }
+@media (max-width: 760px) {
+  .wrap { padding-inline: 16px; }
+  main { gap: 12px; }
+  .card { padding: 16px; }
+  .hero, .sheet { grid-template-columns: minmax(0, 1fr); }
+  .hero { gap: 14px; }
+  .sheet { gap: 12px; }
+  .big { font-size: 44px; }
+  .canvas { height: 220px; }
+}
 </style>
 </head>
 <body>
+<header class="wrap">
+  <svg viewBox="0 0 30 30" fill="none" stroke="#1b5e3a" stroke-width="2" aria-hidden="true"><circle cx="15" cy="15" r="13"/><circle cx="14" cy="15.5" r="8.5"/><circle cx="13.5" cy="16" r="4"/></svg>
   <h1>WealthRings</h1>
-  <p>See your household's wealth, year by year.</p>
-  <p>Coming soon.</p>
+  <span class="pill" id="sample-pill">Sample data</span>
+</header>
+
+<main class="wrap">
+  <section class="card hero" aria-labelledby="nw-title">
+    <div>
+      <div class="head">
+        <h2 id="nw-title">Total net worth</h2>
+        <select class="year" id="year" aria-label="Year shown"></select>
+      </div>
+      <div class="big" id="net"></div>
+      <div class="change" id="net-change"></div>
+      <p class="muted">What you own minus what you owe, for the accounts entered here. The change includes money you added, not only growth.</p>
+      <p class="muted" id="missing" style="margin-top:8px" hidden></p>
+    </div>
+    <div>
+      <div class="canvas"><canvas id="net-chart" role="img" aria-label="Line chart of net worth at the end of each year. The yearly numbers table below has the same figures."></canvas></div>
+      <details class="more">
+        <summary>See yearly numbers</summary>
+        <div class="scroll"><table>
+          <thead><tr><th>Year</th><th>Start</th><th>End</th><th>Change in balances</th><th>%</th></tr></thead>
+          <tbody id="years"></tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="ai-title">
+    <h2 id="ai-title">Tell us what changed</h2>
+    <p class="muted">Type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
+    <form id="ai-form">
+      <textarea id="ai-text" rows="2" maxlength="400" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
+      <div class="actions">
+        <button class="btn" id="ai-go">Read my update</button>
+        <button class="btn alt" type="button" id="manual">Type it in myself</button>
+      </div>
+    </form>
+    <p class="status" id="ai-status" role="status"></p>
+  </section>
+
+  <div class="head">
+    <h2>Balance sheet, end of <span id="sheet-year"></span></h2>
+    <button class="link" id="toggle-all" type="button">Show all accounts</button>
+  </div>
+  <div class="sheet">
+    <section class="card" aria-labelledby="assets-title">
+      <h2 id="assets-title">Assets: what you own</h2>
+      <div class="total" id="assets-total"></div>
+      <p class="muted" id="assets-change" style="margin-bottom:10px"></p>
+      <div id="assets"></div>
+    </section>
+    <section class="card" aria-labelledby="liab-title">
+      <h2 id="liab-title">Liabilities: what you owe</h2>
+      <div class="total" id="liab-total"></div>
+      <p class="muted" id="liab-change" style="margin-bottom:10px"></p>
+      <div id="liabilities"></div>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="cash-title">
+    <div class="head">
+      <div>
+        <h2 id="cash-title">Income vs expenses</h2>
+        <div class="muted"><i class="key" style="background:var(--income)"></i>Income<i class="key" style="background:var(--expense)"></i>Expenses</div>
+      </div>
+      <button class="btn alt" id="csv-btn" type="button">Upload CSV</button>
+      <input type="file" id="csv" accept=".csv,text/csv" aria-label="Transactions CSV" hidden>
+    </div>
+    <div class="canvas" style="margin-top:12px"><canvas id="cash-chart" role="img" aria-label="Bar chart of monthly income and expenses. The monthly numbers table below has the same figures."></canvas></div>
+    <p class="status" id="csv-status" role="status"></p>
+    <p class="muted">Use sample data with the columns date, description and amount. <a href="sample-transactions.csv" download>Download the sample CSV</a>. Leave out transfers between your own accounts, because they would count as income or expenses.</p>
+    <details class="more">
+      <summary>See monthly numbers</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Left over</th></tr></thead>
+        <tbody id="months"></tbody>
+      </table></div>
+    </details>
+  </section>
+</main>
+
+<footer class="wrap muted">
+  <p>Please use sample data only. Your entries stay in this browser. When you use the AI box, your sentence and account names are sent to Google Gemini. This is a learning project, not financial advice.</p>
+  <div class="actions">
+    <button class="link" id="reset" type="button">Reload sample data</button>
+    <button class="link" id="clear" type="button">Start with no data</button>
+  </div>
+</footer>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <form id="acct-form" novalidate>
+    <h2 id="dialog-title"></h2>
+    <p class="hint" id="dialog-note"></p>
+    <label>Account name<input id="f-name" maxlength="60" autocomplete="off"></label>
+    <label>Type<select id="f-type"></select></label>
+    <p class="hint" id="type-hint" hidden></p>
+    <label>Year<input id="f-year" inputmode="numeric" maxlength="4"></label>
+    <div class="two">
+      <label><span id="start-label">Start of year</span><input id="f-start" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
+      <label><span id="end-label">End of year</span><input id="f-end" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
+    </div>
+    <p class="form-error" id="form-error" role="alert"></p>
+    <div class="actions">
+      <button class="btn">Save</button>
+      <button class="btn alt" type="button" id="cancel">Cancel</button>
+      <button class="link" type="button" id="delete" style="margin-left:auto">Delete account</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const THIS_YEAR = new Date().getFullYear();
+const STORE = 'wealthrings-v1';
+
+const GROUPS = {
+  liquid: { label: 'Liquid', side: 'asset' },
+  retirement: { label: 'Retirement', side: 'asset' },
+  other: { label: 'Other', side: 'asset' },
+  cards: { label: 'Credit cards', side: 'liability' },
+  loans: { label: 'Loans', side: 'liability' },
+};
+const TYPES = {
+  checking: ['Checking', 'liquid'], savings: ['Savings', 'liquid'], brokerage: ['Brokerage or stocks', 'liquid'], cash: ['Other liquid', 'liquid'],
+  '401k': ['401(k)', 'retirement'], ira: ['IRA', 'retirement'], pension: ['Other retirement', 'retirement'],
+  '529': ['529 plan', 'other'], hsa: ['HSA', 'other'], realestate: ['Real estate (net value)', 'other'], otherasset: ['Other asset', 'other'],
+  creditcard: ['Credit card', 'cards'], loan: ['Loan', 'loans'],
+};
+const HINTS = {
+  realestate: 'Enter what the property is worth minus the mortgage. Don’t add the mortgage again as a loan.',
+  loan: 'For car, student and personal loans. Leave out a mortgage if your real estate value already has it taken off.',
+};
+const groupOf = (a) => TYPES[a.type][1];
+const isDebt = (a) => GROUPS[groupOf(a)].side === 'liability';
+
+/* ---------- Sample data ---------- */
+function sampleAccounts() {
+  // Balances at the end of 5 years ago, then at the end of each year up to this one.
+  const rows = [
+    ['Checking', 'checking', [5200, 5800, 6100, 7000, 7400, 8200]],
+    ['Savings', 'savings', [9000, 12500, 15000, 18000, 22000, 26500]],
+    ['Brokerage', 'brokerage', [14000, 13200, 19500, 27000, 34600, 41300]],
+    ['401(k)', '401k', [52000, 49500, 64000, 81000, 98000, 118000]],
+    ['Roth IRA', 'ira', [12000, 12500, 17000, 22000, 27500, 32000]],
+    ['529 plan', '529', [4000, 6000, 9500, 14000, 19000, 24000]],
+    ['HSA', 'hsa', [1500, 2400, 3800, 5300, 7000, 9000]],
+    ['Home, after mortgage', 'realestate', [58000, 66000, 74000, 80000, 87000, 95000]],
+    ['Credit card', 'creditcard', [4200, 3900, 3400, 3000, 2500, 2000]],
+    ['Car loan', 'loan', [21000, 17500, 14000, 10500, 7000, 3500]],
+  ];
+  return rows.map(([name, type, v], i) => {
+    const balances = {};
+    for (let k = 1; k < v.length; k++) balances[THIS_YEAR - 5 + k] = { start: v[k - 1], end: v[k] };
+    return { id: 's' + i, name, type, balances };
+  });
+}
+function sampleMonths() {
+  const income = [7800, 7800, 9250, 7800, 7800, 7800, 7800, 7800, 7800, 7800, 7800, 10300];
+  const expenses = [4056, 4114, 4060, 4134, 4097, 4200, 5797, 4231, 4492, 4023, 4021, 4634];
+  return income.map((n, i) => ({ month: `${THIS_YEAR}-${String(i + 1).padStart(2, '0')}`, income: n, expenses: expenses[i] }));
+}
+
+/* ---------- State ---------- */
+const freshSample = () => ({ sample: true, accounts: sampleAccounts(), months: sampleMonths() });
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (s && Array.isArray(s.accounts) && Array.isArray(s.months) && s.accounts.every((a) => TYPES[a.type] && a.balances)) return s;
+  } catch { /* Storage is blocked or unreadable, so use the sample. */ }
+  return freshSample();
+}
+let state = load();
+let shownYear = null;
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(state)); return true; } catch { return false; }
+}
+
+/* ---------- Formatting ---------- */
+const money = (n) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+const signed = (n) => (n > 0 ? '+' : '') + money(n);
+const short = (n) => {
+  const a = Math.abs(n), s = n < 0 ? '−$' : '$';
+  if (a >= 1e6) return s + +(a / 1e6).toFixed(2) + 'M';
+  if (a >= 1e3) return s + +(a / 1e3).toFixed(1) + 'K';
+  return s + a;
+};
+const round = (n) => Math.round(n * 100) / 100;
+function parseMoney(text) {
+  let t = String(text).trim();
+  if (!t) return null;
+  const negative = /^\(.*\)$/.test(t) || /^[-−]|^\$\s*[-−]/.test(t);
+  t = t.replace(/[()$\s−-]/g, '');
+  if (!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d{1,2})?$/.test(t) || !/\d/.test(t)) return NaN;
+  const n = Number(t.replace(/,/g, ''));
+  return negative ? -n : n;
+}
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+}
+
+/* ---------- Sums ---------- */
+const years = () => [...new Set(state.accounts.flatMap((a) => Object.keys(a.balances).map(Number)))].sort((a, b) => a - b);
+function sum(accounts, year) {
+  const t = { start: 0, end: 0 };
+  for (const a of accounts) {
+    const b = a.balances[year];
+    if (b) { t.start += b.start; t.end += b.end; }
+  }
+  return { start: round(t.start), end: round(t.end), change: round(t.end - t.start) };
+}
+function totals(year) {
+  const assets = sum(state.accounts.filter((a) => !isDebt(a)), year);
+  const debts = sum(state.accounts.filter(isDebt), year);
+  const start = round(assets.start - debts.start), end = round(assets.end - debts.end);
+  return { assets, debts, start, end, change: round(end - start) };
+}
+const percent = (t) => (t.start > 0 ? (t.change / t.start * 100).toFixed(1).replace('-', '−') + '%' : '–');
+const debtChange = (n) => (n < 0 ? `${money(-n)} less owed` : n > 0 ? `${money(n)} more owed` : 'No change');
+
+/* ---------- Drawing ---------- */
+let netChart, cashChart;
+const openGroups = new Set();
+const axis = { grid: { color: '#e4e8e2' }, border: { display: false }, ticks: { color: '#5a665e', maxTicksLimit: 6, callback: (v) => short(v) } };
+const xAxis = { grid: { display: false }, border: { color: '#cdd5cb' }, ticks: { color: '#5a665e' } };
+const tip = (c) => ` ${c.dataset.label}: ${money(c.parsed.y)}`;
+
+function drawCharts(list) {
+  if (!window.Chart) return;
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.font.size = 13;
+  Chart.defaults.animation = false;
+  const labels = list.map(String), data = list.map((y) => totals(y).end);
+  if (!netChart) {
+    netChart = new Chart($('net-chart'), {
+      type: 'line',
+      data: { labels, datasets: [{ label: 'Net worth', data, borderColor: '#1f7a4a', backgroundColor: 'rgba(31,122,74,.1)', fill: 'origin', borderWidth: 2, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: '#1f7a4a', pointBorderColor: '#fff', pointBorderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 8, right: 10 } }, interaction: { mode: 'index', intersect: false }, scales: { y: { ...axis, beginAtZero: true }, x: xAxis }, plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: (i) => `End of ${i[0].label}`, label: tip } } } },
+    });
+  } else {
+    netChart.data.labels = labels;
+    netChart.data.datasets[0].data = data;
+    netChart.update();
+  }
+  const m = state.months.slice(-12);
+  const sets = [m.map((x) => x.income), m.map((x) => x.expenses)];
+  const names = m.map((x) => monthName(x.month, true));
+  if (!cashChart) {
+    const bar = { borderRadius: { topLeft: 4, topRight: 4 }, maxBarThickness: 24, borderColor: '#fff', borderWidth: { left: 1, right: 1 } };
+    cashChart = new Chart($('cash-chart'), {
+      type: 'bar',
+      data: { labels: names, datasets: [{ label: 'Income', data: sets[0], backgroundColor: '#257de0', ...bar }, { label: 'Expenses', data: sets[1], backgroundColor: '#f47230', ...bar }] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: { y: { ...axis, beginAtZero: true }, x: xAxis }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: tip } } } },
+    });
+  } else {
+    cashChart.data.labels = names;
+    cashChart.data.datasets.forEach((d, i) => { d.data = sets[i]; });
+    cashChart.update();
+  }
+}
+function monthName(key, brief) {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y, m - 1, 1);
+  if (!brief) return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const oneYear = new Set(state.months.slice(-12).map((x) => x.month.slice(0, 4))).size === 1;
+  return d.toLocaleDateString('en-US', oneYear ? { month: 'short' } : { month: 'short', year: '2-digit' });
+}
+
+function drawSide(target, side, year) {
+  target.replaceChildren();
+  for (const [key, g] of Object.entries(GROUPS)) {
+    if (g.side !== side) continue;
+    const debt = side === 'liability';
+    const all = state.accounts.filter((a) => groupOf(a) === key);
+    const t = sum(all, year);
+    const box = el('details', { className: 'group', open: openGroups.has(key) });
+    box.dataset.key = key;
+    box.addEventListener('toggle', () => {
+      openGroups[box.open ? 'add' : 'delete'](key);
+      updateToggle();
+    });
+    box.append(el('summary', {}, el('span', { textContent: g.label }), el('span', { className: 'num' }, money(t.end), el('small', { textContent: debt ? debtChange(t.change) : `${signed(t.change)} in ${year}` }))));
+    for (const a of all) {
+      const b = a.balances[year];
+      const row = el('button', { type: 'button', className: 'acct' },
+        el('span', {}, a.name, el('span', { className: 'edit', textContent: b ? 'Edit' : 'Add balance' })),
+        el('span', { className: 'num' }, b ? money(b.end) : 'No balance', el('small', { textContent: b ? (debt ? debtChange(round(b.end - b.start)) : signed(round(b.end - b.start))) : `for ${year}` })));
+      row.addEventListener('click', () => openForm({ id: a.id, name: a.name, type: a.type, year, start: b?.start ?? null, end: b?.end ?? null }, 'edit'));
+      box.append(row);
+    }
+    if (!all.length) box.append(el('p', { className: 'muted empty', textContent: 'Nothing added yet.' }));
+    target.append(box);
+  }
+}
+function updateToggle() {
+  $('toggle-all').textContent = openGroups.size === Object.keys(GROUPS).length ? 'Hide accounts' : 'Show all accounts';
+}
+const tableRow = (cells) => el('tr', {}, ...cells.map((c, i) => el(i ? 'td' : 'th', { textContent: c, ...(i ? {} : { scope: 'row' }) })));
+
+function render() {
+  const list = years();
+  if (!list.includes(shownYear)) shownYear = list.at(-1) ?? THIS_YEAR;
+  const y = shownYear, t = totals(y);
+  $('sample-pill').hidden = !state.sample;
+  $('year').replaceChildren(...(list.length ? list : [y]).toReversed().map((n) => new Option(n, n, false, n === y)));
+  $('net').textContent = money(t.end);
+  const arrow = t.change > 0 ? '▲ ' : t.change < 0 ? '▼ ' : '';
+  $('net-change').textContent = !list.length ? 'Add your first account below.' : t.change ? `${arrow}${money(Math.abs(t.change))}${t.start > 0 ? ` (${Math.abs(t.change / t.start * 100).toFixed(1)}%)` : ''} in ${y}` : `No change in ${y}`;
+  const missing = state.accounts.filter((a) => !a.balances[y]).length;
+  $('missing').hidden = !missing;
+  $('missing').textContent = `${missing} account${missing === 1 ? ' has' : 's have'} no ${y} balance, so ${missing === 1 ? 'it isn’t' : 'they aren’t'} in this total.`;
+  $('years').replaceChildren(...list.toReversed().map((n) => { const s = totals(n); return tableRow([n, money(s.start), money(s.end), signed(s.change), percent(s)]); }));
+  $('sheet-year').textContent = y;
+  $('assets-total').textContent = money(t.assets.end);
+  $('assets-change').textContent = `${signed(t.assets.change)} in ${y}`;
+  $('liab-total').textContent = money(t.debts.end);
+  $('liab-change').textContent = `${debtChange(t.debts.change)}${t.debts.change ? ` in ${y}` : ''}`;
+  drawSide($('assets'), 'asset', y);
+  drawSide($('liabilities'), 'liability', y);
+  updateToggle();
+  $('months').replaceChildren(...state.months.slice(-12).toReversed().map((m) => tableRow([monthName(m.month), money(m.income), money(m.expenses), money(round(m.income - m.expenses))])));
+  drawCharts(list);
+}
+
+/* ---------- Account form ---------- */
+for (const [key, g] of Object.entries(GROUPS)) {
+  const og = el('optgroup', { label: `${g.side === 'asset' ? 'Asset' : 'Liability'}: ${g.label}` });
+  for (const [t, [label, group]] of Object.entries(TYPES)) if (group === key) og.append(new Option(label, t));
+  $('f-type').append(og);
+}
+let editing = null, queue = [], queueSize = 0;
+const asInput = (n) => (n === null || n === undefined ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+
+function openForm(d, mode) {
+  editing = { id: d.id ?? null, mode };
+  $('dialog-title').textContent = mode === 'ai' ? 'Check before saving' : mode === 'edit' ? 'Edit account' : 'Add a balance';
+  const parts = [];
+  if (mode === 'ai') {
+    if (queueSize > 1) parts.push(`Update ${queueSize - queue.length} of ${queueSize}.`);
+    parts.push(d.id ? `This updates your existing ${d.name} account.` : 'This adds a new account.');
+    if (d.start === null || d.end === null) parts.push('You didn’t mention one of the balances, so please fill it in.');
+  }
+  $('dialog-note').textContent = parts.join(' ');
+  $('f-name').value = d.name ?? '';
+  $('f-type').value = d.type ?? 'checking';
+  $('f-year').value = d.year ?? shownYear ?? THIS_YEAR;
+  $('f-start').value = asInput(d.start);
+  $('f-end').value = asInput(d.end);
+  $('form-error').textContent = '';
+  $('delete').hidden = mode !== 'edit';
+  suggestStart();
+  typeChanged();
+  if (!$('dialog').open) $('dialog').showModal();
+}
+function suggestStart() {
+  // Last year's ending balance is this year's starting balance.
+  if ($('f-start').value) return;
+  const a = findAccount($('f-name').value);
+  const prior = a?.balances[Number($('f-year').value) - 1];
+  if (prior) $('f-start').value = asInput(prior.end);
+}
+const findAccount = (name) => state.accounts.find((a) => (editing?.id ? a.id === editing.id : a.name.toLowerCase() === name.trim().toLowerCase()));
+function typeChanged() {
+  const type = $('f-type').value, debt = GROUPS[TYPES[type][1]].side === 'liability';
+  $('type-hint').hidden = !HINTS[type];
+  $('type-hint').textContent = HINTS[type] ?? '';
+  $('start-label').textContent = debt ? 'Owed at start of year' : 'Start of year';
+  $('end-label').textContent = debt ? 'Owed at end of year' : 'End of year';
+}
+$('f-type').addEventListener('change', typeChanged);
+$('f-name').addEventListener('change', suggestStart);
+
+$('acct-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('f-name').value.trim(), type = $('f-type').value, year = Number($('f-year').value);
+  const start = parseMoney($('f-start').value), end = parseMoney($('f-end').value);
+  const bad = (msg, id) => { $('form-error').textContent = msg; $(id).focus(); };
+  if (!name) return bad('Give the account a name.', 'f-name');
+  if (!Number.isInteger(year) || year < 1990 || year > THIS_YEAR + 1) return bad(`Enter a year between 1990 and ${THIS_YEAR + 1}.`, 'f-year');
+  if (start === null || Number.isNaN(start)) return bad('Enter the starting balance as a dollar amount, such as 5,000. Use 0 for a new account.', 'f-start');
+  if (end === null || Number.isNaN(end)) return bad('Enter the ending balance as a dollar amount, such as 5,000.', 'f-end');
+  const debt = GROUPS[TYPES[type][1]].side === 'liability';
+  if (debt && (start < 0 || end < 0)) return bad('Enter the amount owed as a positive number.', start < 0 ? 'f-start' : 'f-end');
+  const twin = state.accounts.find((a) => a.name.toLowerCase() === name.toLowerCase());
+  if (editing.id && twin && twin.id !== editing.id) return bad('Another account already has that name.', 'f-name');
+  let a = editing.id ? state.accounts.find((x) => x.id === editing.id) : twin;
+  if (!a) {
+    a = { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), balances: {} };
+    state.accounts.push(a);
+  }
+  Object.assign(a, { name, type });
+  a.balances[year] = { start, end };
+  shownYear = year;
+  openGroups.add(groupOf(a));
+  const kept = save();
+  render();
+  if (queue.length) return nextInQueue();
+  $('dialog').close();
+  $('ai-status').className = 'status';
+  $('ai-status').textContent = kept ? `Saved ${name} for ${year}.` : `Added ${name}, but this browser blocked saving, so it will be gone when you close the page.`;
+  if (editing.mode === 'ai') $('ai-text').value = '';
+});
+$('cancel').addEventListener('click', () => { if (queue.length) nextInQueue(); else $('dialog').close(); });
+$('dialog').addEventListener('cancel', () => { queue = []; });
+$('delete').addEventListener('click', () => {
+  const a = state.accounts.find((x) => x.id === editing.id);
+  if ($('delete').dataset.sure !== a.id) {
+    $('delete').dataset.sure = a.id;
+    $('delete').textContent = 'Delete every year?';
+    return;
+  }
+  state.accounts = state.accounts.filter((x) => x !== a);
+  save(); render(); $('dialog').close();
+});
+$('dialog').addEventListener('close', () => { $('delete').textContent = 'Delete account'; delete $('delete').dataset.sure; });
+$('manual').addEventListener('click', () => { queue = []; openForm({}, 'add'); });
+
+/* ---------- AI entry ---------- */
+function nextInQueue() {
+  const u = queue.shift();
+  const match = state.accounts.find((a) => a.name.toLowerCase() === u.name.toLowerCase());
+  openForm({ ...u, id: match?.id, name: match?.name ?? u.name, type: match?.type ?? u.type }, 'ai');
+}
+$('ai-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('ai-text').value.trim(), status = $('ai-status');
+  const say = (msg, error) => { status.className = 'status' + (error ? ' error' : ''); status.textContent = msg; };
+  if (!text) { say('Type a sentence first.', true); return $('ai-text').focus(); }
+  $('ai-go').disabled = true;
+  say('Reading your update…');
+  try {
+    const res = await fetch('/api/parse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, year: THIS_YEAR, accounts: state.accounts.map(({ name, type }) => ({ name, type })) }),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'The AI is not available right now.');
+    const known = (out.updates ?? []).filter((u) => TYPES[u.type]);
+    if (!known.length) return say('I couldn’t find a balance in that. Try something like “My savings went from $5,000 to $8,000 this year”.', true);
+    say('');
+    queue = known; queueSize = known.length;
+    nextInQueue();
+  } catch (err) {
+    say(`${err instanceof TypeError ? 'The AI could not be reached.' : err.message} You can still use “Type it in myself”.`, true);
+  } finally {
+    $('ai-go').disabled = false;
+  }
+});
+
+/* ---------- CSV ---------- */
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+function monthlyTotals(text) {
+  const rows = parseCsv(text);
+  const head = (rows.shift() ?? []).map((h) => h.trim().toLowerCase());
+  const d = head.indexOf('date'), a = head.indexOf('amount');
+  if (d < 0 || a < 0) throw new Error('The first row needs the column names date, description and amount.');
+  const map = new Map();
+  let used = 0, skipped = 0;
+  for (const r of rows) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((r[d] ?? '').trim());
+    const amount = parseMoney(r[a] ?? '');
+    const date = m && new Date(+m[3], +m[1] - 1, +m[2]);
+    if (!m || date.getMonth() !== +m[1] - 1 || date.getDate() !== +m[2] || amount === null || Number.isNaN(amount)) { skipped++; continue; }
+    const key = `${m[3]}-${m[1].padStart(2, '0')}`;
+    const t = map.get(key) ?? { month: key, income: 0, expenses: 0 };
+    if (amount >= 0) t.income = round(t.income + amount); else t.expenses = round(t.expenses - amount);
+    map.set(key, t);
+    used++;
+  }
+  if (!used) throw new Error('No usable rows were found. Dates should look like 12/31/2026 and amounts like -45.00.');
+  return { months: [...map.values()].sort((x, y) => x.month.localeCompare(y.month)), used, skipped };
+}
+$('csv-btn').addEventListener('click', () => $('csv').click());
+$('csv').addEventListener('change', async () => {
+  const file = $('csv').files[0], status = $('csv-status');
+  if (!file) return;
+  try {
+    if (file.size > 5e6) throw new Error('That file is over 5 MB. Try a smaller one.');
+    const { months, used, skipped } = monthlyTotals(await file.text());
+    state.months = months;
+    save(); render();
+    status.className = 'status';
+    status.textContent = `Added ${used} transactions.${skipped ? ` Skipped ${skipped} rows with a date or amount I couldn’t read.` : ''}${months.length > 12 ? ' Showing the latest 12 months.' : ''}`;
+  } catch (err) {
+    status.className = 'status error';
+    status.textContent = err.message;
+  }
+  $('csv').value = '';
+});
+
+/* ---------- Page controls ---------- */
+$('year').addEventListener('change', (e) => { shownYear = Number(e.target.value); render(); });
+$('toggle-all').addEventListener('click', () => {
+  const open = openGroups.size !== Object.keys(GROUPS).length;
+  Object.keys(GROUPS).forEach((k) => openGroups[open ? 'add' : 'delete'](k));
+  render();
+});
+function replaceState(next, button, ask) {
+  if (button.dataset.sure !== 'yes') {
+    const label = button.textContent;
+    button.dataset.sure = 'yes';
+    button.textContent = ask;
+    setTimeout(() => { button.textContent = label; delete button.dataset.sure; }, 4000);
+    return;
+  }
+  state = next; shownYear = null; openGroups.clear();
+  $('ai-status').textContent = $('csv-status').textContent = '';
+  save(); render(); scrollTo(0, 0);
+}
+$('reset').addEventListener('click', (e) => replaceState(freshSample(), e.target, 'Replace your entries? Press again'));
+$('clear').addEventListener('click', (e) => replaceState({ sample: false, accounts: [], months: [] }, e.target, 'Remove everything? Press again'));
+
+render();
+</script>
 </body>
 </html>

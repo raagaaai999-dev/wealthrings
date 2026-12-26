@@ -1,0 +1,6 @@
+{
+  "name": "wealthrings",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}
