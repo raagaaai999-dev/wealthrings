@@ -28,6 +28,7 @@ button { cursor: pointer; }
 .wrap { max-width: 1160px; margin: auto; padding: 0 24px; }
 header.wrap { display: flex; align-items: center; gap: 10px; padding-block: 16px; }
 header svg { width: 30px; flex: none; }
+#home { display: flex; align-items: center; gap: 10px; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: var(--brand); }
 .pill { margin-left: auto; font-size: 13px; color: var(--muted); border: 1px solid #c9d1c8; border-radius: 20px; padding: 3px 12px; }
 main { display: grid; gap: 16px; }
@@ -122,6 +123,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .user .pill { margin-left: 0; white-space: nowrap; }
 #user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user .link { flex: none; }
+#save-status:empty { margin-right: -12px; } /* Takes back the gap beside it. */
 .on-landing header { position: absolute; z-index: 1; inset: 0 0 auto; max-width: none; color: #fff; padding-inline: max(24px, calc((100% - 1112px) / 2)); }
 .on-landing header svg { stroke: #fff; }
 .on-landing header .link { color: #fff; font-size: 16px; padding: 10px 2px; }
@@ -198,8 +200,14 @@ a.btn { display: inline-block; text-decoration: none; }
 .sum { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line); margin-top: 20px; padding: 14px 0 4px; }
 .sum strong { font-size: 24px; }
 .sum .actions { margin-top: 8px; }
-/* The demo tour. Only its card can be used while it runs, so the page behind it is inert. */
-.tour { position: fixed; z-index: 5; right: 24px; bottom: 24px; width: 350px; background: var(--deep); color: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgb(0 0 0 / .4); }
+/* The demo tour. Only its card and the header can be used while it runs, so the rest of the page is inert. */
+.tour { position: fixed; z-index: 5; right: 24px; bottom: 24px; width: 350px; background: var(--deep); color: #fff; border: 3px solid #f0b429; border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgb(0 0 0 / .4); }
+/* On wide screens, placeTour puts the card beside the item it is about. */
+.tour.beside { right: auto; bottom: auto; width: 330px; }
+/* The opening and closing cards sit in the middle, with the page dimmed. */
+.tour.center { inset: 0; margin: auto; width: min(420px, calc(100vw - 32px)); height: fit-content; padding: 24px; box-shadow: 0 0 0 100vmax rgb(20 35 26 / .6); }
+.tour.center #tour-say { font-size: 21px; line-height: 1.3; margin: 10px 0 16px; }
+.tour-label { display: inline-block; background: #f0b429; color: var(--text); border-radius: 20px; padding: 2px 10px; font-size: 13px; font-weight: 700; margin-right: 6px; }
 .tour .muted { color: #d3e3d8; font-size: 13px; }
 #tour-say { font-weight: 600; margin: 2px 0 10px; }
 .tour .head { flex-wrap: wrap; gap: 4px 10px; }
@@ -254,7 +262,7 @@ a.btn { display: inline-block; text-decoration: none; }
   .row { grid-template-columns: 1fr 1fr; align-items: end; padding: 12px 48px 12px 0; border-top: 1px solid #edf0eb; position: relative; }
   .row label > span { position: static; width: auto; height: auto; clip-path: none; font-size: 13px; color: var(--muted); display: block; margin-bottom: 3px; }
   .row .x { position: absolute; right: 0; top: 34px; }
-  .tour { left: 12px; right: 12px; bottom: 12px; width: auto; }
+  .tour:not(.center) { left: 12px; right: 12px; bottom: 12px; width: auto; }
   .tour.top { top: 12px; bottom: auto; }
   .touring { padding-bottom: 160px; }
   .touring #auth { margin-top: 12px; }
@@ -266,12 +274,12 @@ a.btn { display: inline-block; text-decoration: none; }
 </head>
 <body>
 <header class="wrap">
-  <svg viewBox="0 0 30 30" fill="none" stroke="#1b5e3a" stroke-width="2" aria-hidden="true"><circle cx="15" cy="15" r="13"/><circle cx="14" cy="15.5" r="8.5"/><circle cx="13.5" cy="16" r="4"/></svg>
-  <h1>WealthRings</h1>
+  <h1><button id="home" type="button"><svg viewBox="0 0 30 30" fill="none" stroke="#1b5e3a" stroke-width="2" aria-hidden="true"><circle cx="15" cy="15" r="13"/><circle cx="14" cy="15.5" r="8.5"/><circle cx="13.5" cy="16" r="4"/></svg>WealthRings</button></h1>
   <div class="user">
     <span class="pill" id="sample-pill">Sample data</span>
     <span class="muted" id="save-status" role="status"></span>
     <span class="muted" id="user-email" hidden></span>
+    <button class="link" id="exit-demo" type="button" hidden>Exit demo</button>
     <button class="link" id="sign-in" type="button" hidden>Sign in</button>
     <button class="link" id="sign-out" type="button" hidden>Sign out</button>
   </div>
@@ -568,7 +576,7 @@ a.btn { display: inline-block; text-decoration: none; }
 </dialog>
 <section class="tour" id="tour" aria-label="Demo tour" hidden>
   <div aria-live="polite" aria-atomic="true">
-    <p class="muted" id="tour-count"></p>
+    <p class="muted"><span class="tour-label">Guided demo</span><span id="tour-count"></span></p>
     <p id="tour-say"></p>
   </div>
   <div class="head">
@@ -1758,7 +1766,8 @@ function show(view) {
   $('setup').hidden = view !== 'setup';
   document.querySelector('main').hidden = document.querySelector('footer').hidden = view !== 'app';
   $('sample-pill').hidden = view !== 'app' || !state.sample;
-  $('sign-in').hidden = !cloud || Boolean(user) || view === 'loading';
+  $('sign-in').hidden = !cloud || Boolean(user) || Boolean(tour) || view === 'loading';
+  $('exit-demo').hidden = !cloud || Boolean(user) || !['app', 'setup'].includes(view);
   $('sign-out').hidden = $('user-email').hidden = !user || view === 'welcome';
   $('delete-account').hidden = !user;
   $('reset').hidden = Boolean(user); // It would replace a signed-in person's own balances.
@@ -1767,6 +1776,19 @@ function show(view) {
   if (view === 'app') render();
   if (view === 'welcome') drawPreview();
 }
+
+// The logo and "Exit demo". Demo entries stay in this browser, so only balances that aren't saved yet need a warning.
+function goHome() {
+  if (!$('loading').hidden) return;
+  if (tour) stopTour();
+  else if (draft?.dirty && !confirm('Leave without saving these balances?')) return;
+  if (user || !cloud) return closeSetup();
+  draft = null;
+  demoChosen.set(false);
+  show('welcome');
+}
+$('home').addEventListener('click', goHome);
+$('exit-demo').addEventListener('click', goHome);
 
 // Saves run one at a time, and each sends the newest state.
 let unsaved = false, saving = null;
@@ -1954,14 +1976,15 @@ $('copy-demo').addEventListener('click', () => {
 // "Try the demo" walks through the real screens with made-up accounts. Nothing is saved or sent: the page is
 // inert, the AI answer is written here, and the visitor's own demo entries are put back when the tour stops.
 let tour = null;
-const FILE_WAY = 'Way 1: import a file', OWN_WAY = 'Way 2: add accounts yourself';
+const FILE_WAY = 'Way 1: import a file', OWN_WAY = 'Way 2: add accounts';
 const TOUR_SENTENCE = 'My checking went from $7,400 to $8,200, and my credit card went from $2,500 to $2,000';
 const TOUR_AI = [['checking', 'Checking', 7400, 8200], ['creditcard', 'Credit card', 2500, 2000]]
   .map(([type, name, start, end]) => ({ type, name, year: THIS_YEAR, start, end }));
 // "tap" is the app's own button for the step, which works as well as the one on the card.
+// "at" is what the card sits beside on wide screens, if that isn't the outlined item, and "under" puts it below instead.
 const TOUR = [
-  { say: 'Practice sign-up. No account is made.', next: 'Create account', tap: '#auth-go', lit: '#auth-go', draw() {
-    show('welcome');
+  { say: 'A quick tour of WealthRings, with made-up numbers', next: 'Start the tour', skip: 'Skip', center: true, draw: () => show('welcome') },
+  { say: 'Practice sign-up. No account is made.', next: 'Create account', tap: '#auth-go', lit: '#auth-go', at: '#auth', draw() {
     $('auth').append($('tour'));
     openAuth('create');
     // Plain text boxes, so that the browser doesn't fill in or offer to save a real password.
@@ -1981,7 +2004,7 @@ const TOUR = [
     drawSetup();
   } },
   { say: 'Sample file set aside. Now add your own.', next: 'Add my accounts', way: OWN_WAY, tap: '#choose-type', lit: '#choose-type', draw: openSetup },
-  { say: 'Tick what you have. We ticked ten.', next: 'Next', way: OWN_WAY, tap: '#pick-form .actions .btn', lit: '#pick-form .actions .btn:first-child', draw() {
+  { say: 'Tick what you have. We ticked ten.', next: 'Next', way: OWN_WAY, tap: '#pick-form .actions .btn', lit: '#pick-form .actions .btn:first-child', at: '#picks', draw() {
     const types = sampleAccounts().map((a) => a.type);
     for (const box of $('picks').querySelectorAll('input')) box.checked = types.includes(box.value);
     draft.step = 1;
@@ -2002,35 +2025,48 @@ const TOUR = [
     fillFrom(TOUR_AI);
     draft.dirty = false; // Leaving the page loses nothing, so the browser needn't ask.
   } },
-  { say: 'Your net worth, with sample past years.', next: 'Next', lit: '#hero', draw: closeSetup },
-  { say: 'What you own and owe. Edit it any time.', next: 'Finish', lit: '#sheet', draw() {
+  { say: 'Your net worth, with sample past years.', next: 'Next', lit: '#hero', under: true, draw: closeSetup },
+  { say: 'What you own and owe. Edit it any time.', next: 'Finish', lit: '#sheet', at: '#sheet > :last-child', under: true, draw() {
     openGroups.add('liquid');
     render();
     $('sheet-head').scrollIntoView();
   } },
-  { say: 'That’s it. Look around, or start yours.', next: 'Explore the demo', skip: 'Get started free', draw() {
+  { say: 'That’s it. Look around, or start yours.', next: 'Explore the demo', skip: 'Get started free', center: true, draw() {
     openGroups.clear();
     render();
     scrollTo(0, 0);
   } },
 ];
-const tourPage = () => [...document.body.children].filter((node) => !node.matches('script, dialog, #tour')).concat($('auth-form'));
+const tourPage = () => [...document.body.children].filter((node) => !node.matches('script, dialog, header, #tour')).concat($('auth-form'));
 function dimTour() {
   for (const node of document.querySelectorAll('.lit')) node.classList.remove('lit');
 }
 function drawTour() {
-  const { say, next, skip, way, lit, top, draw } = TOUR[tour.step], steps = TOUR.length - 1;
+  const { say, next, skip, way, lit, top, center, draw } = TOUR[tour.step], last = TOUR.length - 1;
   dimTour();
   draw();
-  $('tour-count').textContent = tour.step === steps ? 'All done' : `${tour.step + 1} of ${steps}${way ? ` · ${way}` : ''}`;
+  $('tour-count').textContent = !tour.step ? `${last - 1} short steps` : tour.step === last ? 'All done' : `${tour.step} of ${last - 1}${way ? ` · ${way}` : ''}`;
   $('tour-say').textContent = say;
   $('tour-next').textContent = next;
   $('tour-skip').textContent = skip ?? 'Skip tour';
   $('tour').classList.toggle('top', Boolean(top));
+  $('tour').classList.toggle('center', Boolean(center));
   if (lit) for (const node of document.querySelectorAll(lit)) node.classList.add('lit');
+  placeTour();
   $('tour-next').focus({ preventScroll: true });
   tour.drawnAt = Date.now();
 }
+function placeTour() {
+  const card = $('tour'), { lit, at, under, center } = TOUR[tour.step], beside = innerWidth > 1100 && !center;
+  card.classList.toggle('beside', beside);
+  card.style.left = card.style.top = '';
+  if (!beside) return;
+  const item = document.querySelector(at ?? lit).getBoundingClientRect(), gap = 20;
+  const keepIn = (n, size, room) => Math.max(gap, Math.min(n, room - size - gap));
+  card.style.left = `${keepIn(under ? item.right - card.offsetWidth : item.right + gap, card.offsetWidth, document.documentElement.clientWidth)}px`;
+  card.style.top = `${keepIn(under ? item.bottom + gap : item.top, card.offsetHeight, innerHeight)}px`;
+}
+for (const event of ['resize', 'scroll']) addEventListener(event, () => { if (tour) placeTour(); });
 function startTour() {
   tour = { step: 0, state, shownYear, open: [...openGroups] };
   state = freshSample();
@@ -2051,7 +2087,7 @@ function closeTourSignUp() {
   $('auth-email').value = $('auth-password').value = '';
 }
 function stopTour() {
-  if (tour.step === 0) closeTourSignUp();
+  if ($('auth').open) closeTourSignUp();
   dimTour();
   $('tour').hidden = true;
   for (const node of tourPage()) node.inert = false;
