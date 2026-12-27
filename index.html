@@ -1554,6 +1554,7 @@ function show(view) {
   $('sign-in').hidden = !cloud || Boolean(user) || !inside;
   $('sign-out').hidden = $('user-email').hidden = !user || view === 'welcome';
   $('delete-account').hidden = !user;
+  $('reset').hidden = Boolean(user); // It would replace a signed-in person's own balances.
   $('user-email').textContent = user?.email ?? '';
   $('where-saved').textContent = user ? 'Your entries are saved to your WealthRings account, stored with Supabase.' : 'Your entries stay in this browser.';
   if (view === 'app') render();
