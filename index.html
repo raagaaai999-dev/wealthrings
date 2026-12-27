@@ -567,8 +567,10 @@ a.btn { display: inline-block; text-decoration: none; }
   </div>
 </dialog>
 <section class="tour" id="tour" aria-label="Demo tour" hidden>
-  <p class="muted" id="tour-count"></p>
-  <p id="tour-say"></p>
+  <div aria-live="polite" aria-atomic="true">
+    <p class="muted" id="tour-count"></p>
+    <p id="tour-say"></p>
+  </div>
   <div class="head">
     <button class="btn light" id="tour-next" type="button" aria-describedby="tour-count tour-say"></button>
     <button class="link" id="tour-skip" type="button"></button>
@@ -1979,7 +1981,7 @@ const TOUR = [
     drawSetup();
   } },
   { say: 'Sample file set aside. Now add your own.', next: 'Add my accounts', way: OWN_WAY, tap: '#choose-type', lit: '#choose-type', draw: openSetup },
-  { say: 'Tick what you have. We ticked ten.', next: 'Next', way: OWN_WAY, tap: '#pick-form .actions .btn', lit: '#pick-form .actions .btn', draw() {
+  { say: 'Tick what you have. We ticked ten.', next: 'Next', way: OWN_WAY, tap: '#pick-form .actions .btn', lit: '#pick-form .actions .btn:first-child', draw() {
     const types = sampleAccounts().map((a) => a.type);
     for (const box of $('picks').querySelectorAll('input')) box.checked = types.includes(box.value);
     draft.step = 1;
@@ -2001,7 +2003,7 @@ const TOUR = [
     draft.dirty = false; // Leaving the page loses nothing, so the browser needn't ask.
   } },
   { say: 'Your net worth, with sample past years.', next: 'Next', lit: '#hero', draw: closeSetup },
-  { say: 'What you own and owe. Tap to update.', next: 'Finish', lit: '#sheet', draw() {
+  { say: 'What you own and owe. Edit it any time.', next: 'Finish', lit: '#sheet', draw() {
     openGroups.add('liquid');
     render();
     $('sheet-head').scrollIntoView();
@@ -2027,6 +2029,7 @@ function drawTour() {
   $('tour').classList.toggle('top', Boolean(top));
   if (lit) for (const node of document.querySelectorAll(lit)) node.classList.add('lit');
   $('tour-next').focus({ preventScroll: true });
+  tour.drawnAt = Date.now();
 }
 function startTour() {
   tour = { step: 0, state, shownYear, open: [...openGroups] };
@@ -2066,6 +2069,7 @@ function leaveTour() {
   closeSetup();
 }
 function nextTourStep() {
+  if (Date.now() - tour.drawnAt < 400) return; // The second tap of a double tap.
   if (tour.step === TOUR.length - 1) return leaveTour();
   tour.step++;
   drawTour();
