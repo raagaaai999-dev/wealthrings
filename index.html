@@ -37,6 +37,9 @@ main > * { min-width: 0; }
 .hero { display: grid; grid-template-columns: 350px minmax(0, 1fr); padding: 0; overflow: hidden; }
 .now { position: relative; overflow: hidden; background: var(--deep); color: #fff; padding: 28px 26px; display: flex; flex-direction: column; justify-content: center; }
 .now > :not(.rings-art) { position: relative; }
+/* Long amounts shrink to fit the panel. */
+.now { container-type: inline-size; }
+.now .big { font-size: min(var(--size, 52px), calc(160cqw / var(--length, 8))); }
 .now .muted { color: #d3e3d8; }
 .now .link { color: #fff; align-self: flex-start; }
 .now select { background: #fff; color: var(--text); border-color: #fff; }
@@ -202,6 +205,7 @@ a.btn { display: inline-block; text-decoration: none; }
   .hero, .sheet { grid-template-columns: minmax(0, 1fr); }
   .sheet { gap: 12px; }
   .big { font-size: 44px; }
+  .now .big { --size: 44px; }
   .canvas { height: 220px; }
   .setup { padding: 20px 16px; }
   .ticks { grid-template-columns: 1fr 1fr; }
@@ -774,6 +778,7 @@ function render() {
   $('cash-box').hidden = $('cash-more').hidden = !state.months.length;
   $('year').replaceChildren(...(list.length ? list : [y]).toReversed().map((n) => new Option(n, n, false, n === y)));
   $('net').textContent = money(t.end);
+  $('net').style.setProperty('--length', $('net').textContent.length);
   const arrow = t.change > 0 ? '▲ ' : t.change < 0 ? '▼ ' : '';
   $('net-change').textContent = !t.known ? `Add starting balances to see the change in ${y}` : t.change ? `${arrow}${money(Math.abs(t.change))}${t.start > 0 ? ` (${Math.abs(t.change / t.start * 100).toFixed(1)}%)` : ''} in ${y}` : `No change in ${y}`;
   const count = (n, one, many) => `${n} account${n === 1 ? ` ${one}` : `s ${many}`}`;
