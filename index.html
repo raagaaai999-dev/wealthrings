@@ -100,12 +100,21 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .tick input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brand); }
 .rows { margin-top: 20px; }
 .rows h3 { padding: 16px 0 4px; }
-.cols, .row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 10px; }
+.cols, .row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 10px; }
 .cols { color: var(--muted); font-size: 14px; font-weight: 600; }
 .row { padding: 6px 0; align-items: center; }
 .row label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.row .hint { grid-column: 1 / -1; margin: 0; }
+.row .hint { order: 10; grid-column: 1 / -1; margin: 0; }
 .row input[aria-invalid=true] { border-color: var(--error); }
+.row.ai input { background: #eaf3ed; border-color: var(--brand); }
+.row .check { order: 9; grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--brand); font-weight: 600; }
+.another { display: block; }
+.say { background: #eaf3ed; border: 2px solid var(--brand); border-radius: 14px; padding: 18px; margin-top: 18px; }
+.say h3 { font-size: 19px; color: var(--brand); padding: 0; }
+.mic { display: inline-flex; align-items: center; gap: 8px; }
+.mic svg { width: 18px; height: 18px; flex: none; }
+.mic.on { background: var(--error); border-color: var(--error); color: #fff; }
+.which { margin-top: 12px; }
 .x { background: none; border: 0; border-radius: 9px; width: 44px; height: 44px; font-size: 22px; line-height: 1; color: var(--muted); }
 .adder { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .adder select { width: auto; flex: 0 1 260px; }
@@ -130,11 +139,9 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
   .ticks { grid-template-columns: 1fr 1fr; }
   .tick { padding: 8px 10px; }
   .cols { display: none; }
-  .row { grid-template-columns: 1fr 1fr; padding: 12px 0; border-top: 1px solid #edf0eb; position: relative; }
-  .row .name { grid-column: 1 / -1; padding-right: 48px; }
+  .row { grid-template-columns: 1fr 1fr; align-items: end; padding: 12px 48px 12px 0; border-top: 1px solid #edf0eb; position: relative; }
   .row label > span { position: static; width: auto; height: auto; clip-path: none; font-size: 13px; color: var(--muted); display: block; margin-bottom: 3px; }
-  .row .name > span { display: none; }
-  .row .x { position: absolute; right: 0; top: 12px; }
+  .row .x { position: absolute; right: 0; top: 34px; }
 }
 </style>
 </head>
@@ -200,11 +207,23 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
       </div>
     </form>
     <form id="fill-form" novalidate>
+      <div class="say">
+        <h3 id="say-title"></h3>
+        <p>List your accounts in one go, with the bank if you have more than one of a kind. We fill in the rows, and you check them.</p>
+        <textarea id="say-text" rows="4" maxlength="1000" aria-label="Describe your balances" placeholder="I have $8,200 in checking at Chase, my 401(k) went from $98,000 to $118,000, and I owe $2,000 on my credit card"></textarea>
+        <div class="actions">
+          <button class="btn mic" id="say-mic" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button>
+          <button class="btn alt" id="say-go" type="button">Fill in the list for me</button>
+        </div>
+        <p class="status" id="say-status" role="status"></p>
+        <div id="say-which"></div>
+        <p class="hint">Your words and account names go to Google Gemini. When you speak, your browser turns speech into text and may use its maker’s service. <a href="privacy.html" target="_blank">Privacy</a></p>
+      </div>
       <label id="fill-year-box" class="muted" style="display:inline-block;margin-top:14px">Year <select class="year" id="fill-year"></select></label>
       <div class="rows" id="rows"></div>
       <div class="adder">
         <select id="add-type" aria-label="Kind of account to add"></select>
-        <button class="btn alt" id="add-row" type="button">Add another account</button>
+        <button class="btn alt" id="add-row" type="button">Add this account</button>
       </div>
       <div class="sum">
         <div><span id="fill-label"></span> <strong id="fill-total"></strong></div>
@@ -279,9 +298,10 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
     <h2 id="ai-title">Quick update: tell us what changed</h2>
     <p class="muted">Type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
     <form id="ai-form">
-      <textarea id="ai-text" rows="2" maxlength="400" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
+      <textarea id="ai-text" rows="2" maxlength="1000" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
       <div class="actions">
         <button class="btn" id="ai-go">Read my update</button>
+        <button class="btn alt mic" id="ai-mic" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button>
         <button class="btn alt" type="button" id="manual">Type it in myself</button>
       </div>
     </form>
@@ -311,7 +331,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 </main>
 
 <footer class="wrap muted">
-  <p>Please use sample data only. <span id="where-saved">Your entries stay in this browser.</span> When you use the AI box, your sentence and account names are sent to Google Gemini. This is a learning project, not financial advice. <a href="privacy.html">Privacy</a></p>
+  <p>Please use sample data only. <span id="where-saved">Your entries stay in this browser.</span> When you use the AI box, your words and your account and bank names are sent to Google Gemini. This is a learning project, not financial advice. <a href="privacy.html">Privacy</a></p>
   <div class="actions">
     <button class="link" id="reset" type="button">Reload sample data</button>
     <button class="link" id="clear" type="button">Start with no data</button>
@@ -322,8 +342,8 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 <dialog id="dialog" aria-labelledby="dialog-title">
   <form id="acct-form" novalidate>
     <h2 id="dialog-title"></h2>
-    <p class="hint" id="dialog-note"></p>
     <label>Account name<input id="f-name" maxlength="60" autocomplete="off"></label>
+    <label>Bank or company (optional)<input id="f-bank" maxlength="40" autocomplete="off" placeholder="Chase"></label>
     <label>Type<select id="f-type"></select></label>
     <p class="hint" id="type-hint" hidden></p>
     <label>Year<input id="f-year" inputmode="numeric" maxlength="4"></label>
@@ -394,6 +414,9 @@ const HINTS = {
   loan: 'For car, student and personal loans. Leave out a mortgage if your real estate value already has it taken off.',
 };
 const groupOf = (a) => TYPES[a.type][1];
+const fullName = (a) => (a.bank ? `${a.name}, ${a.bank}` : a.name);
+// Two accounts can share a name if they are at different banks.
+const nameKey = (name, bank) => `${name.trim()}|${(bank ?? '').trim()}`.toLowerCase();
 const isDebt = (a) => GROUPS[groupOf(a)].side === 'liability';
 
 /* ---------- Sample data ---------- */
@@ -583,9 +606,9 @@ function drawSide(target, side, year) {
       const detail = !b ? `for ${year}` : b.stale ? `Not updated since ${b.stale}` : b.implied ? `From the start of ${year + 1}`
         : b.start === null ? 'No starting balance' : debt ? debtChange(round(b.end - b.start)) : signed(round(b.end - b.start));
       const row = el('button', { type: 'button', className: 'acct' },
-        el('span', {}, a.name, el('span', { className: 'edit', textContent: exact ? 'Edit' : 'Add balance' })),
+        el('span', {}, fullName(a), el('span', { className: 'edit', textContent: exact ? 'Edit' : 'Add balance' })),
         el('span', { className: 'num' }, b ? money(b.end) : 'No balance', el('small', { textContent: detail })));
-      row.addEventListener('click', () => openForm({ id: a.id, name: a.name, type: a.type, year, start: exact?.start ?? null, end: exact?.end ?? null }, 'edit'));
+      row.addEventListener('click', () => openForm({ id: a.id, name: a.name, bank: a.bank, type: a.type, year, start: exact?.start ?? null, end: exact?.end ?? null }, 'edit'));
       box.append(row);
     }
     if (!all.length) box.append(el('p', { className: 'muted empty', textContent: 'Nothing added yet.' }));
@@ -638,20 +661,14 @@ for (const [key, g] of Object.entries(GROUPS)) {
   $('f-type').append(og);
 }
 const newId = () => 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-let editing = null, queue = [], queueSize = 0;
+let editing = null;
 const asInput = (n) => (n === null || n === undefined ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
 
 function openForm(d, mode) {
   editing = { id: d.id ?? null, mode };
-  $('dialog-title').textContent = mode === 'ai' ? 'Check before saving' : mode === 'edit' ? 'Edit account' : 'Add a balance';
-  const parts = [];
-  if (mode === 'ai') {
-    if (queueSize > 1) parts.push(`Update ${queueSize - queue.length} of ${queueSize}.`);
-    parts.push(d.id ? `This updates your existing ${d.name} account.` : 'This adds a new account.');
-    if (d.start === null || d.end === null) parts.push('One of the balances wasn’t mentioned. Fill it in if you know it.');
-  }
-  $('dialog-note').textContent = parts.join(' ');
+  $('dialog-title').textContent = mode === 'edit' ? 'Edit account' : 'Add a balance';
   $('f-name').value = d.name ?? '';
+  $('f-bank').value = d.bank ?? '';
   $('f-type').value = d.type ?? 'checking';
   $('f-year').value = d.year ?? shownYear ?? THIS_YEAR;
   $('f-start').value = asInput(d.start);
@@ -665,10 +682,10 @@ function openForm(d, mode) {
 function suggestStart() {
   // The last known balance is this year's starting balance.
   if ($('f-start').value) return;
-  const a = findAccount($('f-name').value), year = Number($('f-year').value);
+  const a = findAccount(), year = Number($('f-year').value);
   if (a && !a.balances[year]) $('f-start').value = asInput(balanceOf(a, year)?.start);
 }
-const findAccount = (name) => state.accounts.find((a) => (editing?.id ? a.id === editing.id : a.name.toLowerCase() === name.trim().toLowerCase()));
+const findAccount = () => state.accounts.find((a) => (editing?.id ? a.id === editing.id : nameKey(a.name, a.bank) === nameKey($('f-name').value, $('f-bank').value)));
 function typeChanged() {
   const type = $('f-type').value, debt = GROUPS[TYPES[type][1]].side === 'liability';
   $('type-hint').hidden = !HINTS[type];
@@ -677,11 +694,11 @@ function typeChanged() {
   $('end-label').textContent = debt ? 'Owed at end of year' : 'End of year';
 }
 $('f-type').addEventListener('change', typeChanged);
-$('f-name').addEventListener('change', suggestStart);
+for (const id of ['f-name', 'f-bank']) $(id).addEventListener('change', suggestStart);
 
 $('acct-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const name = $('f-name').value.trim(), type = $('f-type').value, year = Number($('f-year').value);
+  const name = $('f-name').value.trim(), bank = $('f-bank').value.trim(), type = $('f-type').value, year = Number($('f-year').value);
   const start = parseMoney($('f-start').value), end = parseMoney($('f-end').value);
   const bad = (msg, id) => { $('form-error').textContent = msg; $(id).focus(); };
   if (!name) return bad('Give the account a name.', 'f-name');
@@ -690,27 +707,25 @@ $('acct-form').addEventListener('submit', (e) => {
   if (end === null || Number.isNaN(end)) return bad('Enter the ending balance as a dollar amount, such as 5,000.', 'f-end');
   const debt = GROUPS[TYPES[type][1]].side === 'liability';
   if (debt && (start < 0 || end < 0)) return bad('Enter the amount owed as a positive number.', start < 0 ? 'f-start' : 'f-end');
-  const twin = state.accounts.find((a) => a.name.toLowerCase() === name.toLowerCase());
-  if (editing.id && twin && twin.id !== editing.id) return bad('Another account already has that name.', 'f-name');
+  const twin = state.accounts.find((a) => nameKey(a.name, a.bank) === nameKey(name, bank));
+  if (editing.id && twin && twin.id !== editing.id) return bad('Another account already has that name and bank.', 'f-name');
   let a = editing.id ? state.accounts.find((x) => x.id === editing.id) : twin;
   if (!a) {
     a = { id: newId(), balances: {} };
     state.accounts.push(a);
   }
   Object.assign(a, { name, type });
+  if (bank) a.bank = bank; else delete a.bank;
   a.balances[year] = { start, end };
   shownYear = year;
   openGroups.add(groupOf(a));
   const kept = save();
   render();
-  if (queue.length) return nextInQueue();
   $('dialog').close();
   $('ai-status').className = 'status';
   $('ai-status').textContent = kept ? `${user ? 'Updated' : 'Saved'} ${name} for ${year}.` : `Added ${name}, but this browser blocked saving, so it will be gone when you close the page.`;
-  if (editing.mode === 'ai') $('ai-text').value = '';
 });
-$('cancel').addEventListener('click', () => { if (queue.length) nextInQueue(); else $('dialog').close(); });
-$('dialog').addEventListener('cancel', () => { queue = []; });
+$('cancel').addEventListener('click', () => $('dialog').close());
 $('delete').addEventListener('click', () => {
   const a = state.accounts.find((x) => x.id === editing.id);
   if ($('delete').dataset.sure !== a.id) {
@@ -722,7 +737,7 @@ $('delete').addEventListener('click', () => {
   save(); render(); $('dialog').close();
 });
 $('dialog').addEventListener('close', () => { $('delete').textContent = 'Delete account'; delete $('delete').dataset.sure; });
-$('manual').addEventListener('click', () => { queue = []; openForm({}, 'add'); });
+$('manual').addEventListener('click', () => openForm({}, 'add'));
 
 /* ---------- Guided setup and "Update all balances" ---------- */
 // The draft holds what is typed for each account and year. Nothing is saved until "Save all balances".
@@ -737,10 +752,7 @@ for (const [key, g] of Object.entries(GROUPS)) {
   $('add-type').append(el('optgroup', { label: g.label }, ...types.map(([t, [label]]) => new Option(label, t))));
 }
 function newRow(type) {
-  const base = TYPES[type][0].replace(' (net value)', ''), names = new Set(draft.rows.map((r) => r.name.trim().toLowerCase()));
-  let name = base;
-  for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base} ${n}`;
-  return { id: newId(), name, type, fresh: true, saved: {}, cells: {} };
+  return { id: newId(), name: TYPES[type][0].replace(' (net value)', ''), bank: '', type, fresh: true, saved: {}, cells: {} };
 }
 // The text shown for one account and year. It starts from the saved balance. If there is none, it suggests
 // the last known balance as the start, and the next year's starting balance as the end.
@@ -776,19 +788,22 @@ function draftBalances(row) {
   }
   return out;
 }
-const draftAccounts = () => draft.rows.map(({ id, name, type, ...row }) => ({ id, name: name.trim(), type, balances: draftBalances(row) }));
+const draftAccounts = () => draft.rows.map(({ id, name, bank, type, ...row }) => ({ id, name: name.trim(), ...(bank.trim() && { bank: bank.trim() }), type, balances: draftBalances(row) }));
 
 function openSetup() {
+  resetSay();
   draft = { first: true, step: 1, rows: [], year: THIS_YEAR, years: [THIS_YEAR], dirty: false };
   $('past').querySelector('input').checked = true;
   for (const box of $('picks').querySelectorAll('input')) box.checked = false;
   drawSetup();
 }
 function openUpdateAll() {
-  draft = { first: false, step: 2, year: THIS_YEAR, dirty: false, rows: state.accounts.map((a) => ({ id: a.id, name: a.name, type: a.type, saved: a.balances, cells: {} })) };
+  resetSay();
+  draft = { first: false, step: 2, year: THIS_YEAR, dirty: false, rows: state.accounts.map((a) => ({ id: a.id, name: a.name, bank: a.bank ?? '', type: a.type, saved: a.balances, cells: {} })) };
   drawSetup();
 }
 function closeSetup() {
+  stopListening();
   draft = null;
   show('app');
   scrollTo(0, 0);
@@ -799,11 +814,12 @@ function drawSetup() {
   $('pick-form').hidden = !pick;
   $('fill-form').hidden = pick;
   $('pick-error').textContent = $('fill-error').textContent = '';
+  stopListening();
   if (draft.first && !pick) draft.year = draft.years[draft.step - 2];
   const y = draft.year, past = draft.first && y !== THIS_YEAR, next = draft.first ? draft.years[draft.step - 1] : undefined;
   $('setup-step').textContent = draft.first ? (pick ? 'Step 1' : `Step ${draft.step} of ${draft.years.length + 1}`) : '';
   $('setup-title').textContent = pick ? 'What do you have?' : draft.first ? (past ? `Now go back to ${y}` : `Your ${y} balances`) : 'Update all balances';
-  $('setup-note').textContent = pick ? 'Tick everything that applies. If you have two of something, you can add the second on the next screen.'
+  $('setup-note').textContent = pick ? 'Tick everything that applies. Got two of something, such as checking at two banks? Add the second on the next screen. You can also say your balances there instead of typing them.'
     : past ? `The end of ${y} is filled in from the start of ${y + 1}, so you only need the start of ${y}. Use 0 if you didn’t have the account yet, and leave anything you don’t know blank.`
     : `Don’t know a starting balance? Leave it blank. Use 0 if the account was opened that year. ${draft.first ? 'You can rename any account.' : 'Accounts you leave blank keep their last known balance.'} Please use sample numbers only.`;
   $('fill-go').textContent = next ? `Next: ${next}` : 'Save all balances';
@@ -812,7 +828,7 @@ function drawSetup() {
   $('fill-back').textContent = draft.first ? 'Back' : 'Cancel';
   delete $('fill-back').dataset.sure;
   if (!pick) {
-    const list = new Set(years());
+    const list = new Set([...years(), ...draft.rows.flatMap((r) => Object.keys(r.cells).map(Number))]);
     for (let y = THIS_YEAR; y > THIS_YEAR - 6; y--) list.add(y);
     $('fill-year').replaceChildren(...[...list].sort((a, b) => b - a).map((y) => new Option(y === THIS_YEAR ? `${y} (this year)` : y, y, false, y === draft.year)));
     drawRows();
@@ -828,31 +844,46 @@ function drawRows() {
     if (!rows.length) continue;
     const debt = g.side === 'liability';
     const heads = [debt ? `Owed at start of ${y}` : `Start of ${y}`, debt ? (now ? 'Owed now' : `Owed at end of ${y}`) : now ? 'Balance now' : `End of ${y}`];
-    $('rows').append(el('h3', { textContent: g.label }), el('div', { className: 'cols' }, el('span', { textContent: 'Account' }), ...heads.map((h) => el('span', { textContent: h }))));
-    for (const r of rows) {
+    $('rows').append(el('h3', { textContent: g.label }), el('div', { className: 'cols' }, el('span', { textContent: 'Account' }), el('span', { textContent: 'Bank or company' }), ...heads.map((h) => el('span', { textContent: h }))));
+    rows.sort((a, b) => Object.keys(TYPES).indexOf(a.type) - Object.keys(TYPES).indexOf(b.type));
+    rows.forEach((r, at) => {
       const c = cell(r, y);
       const name = el('input', { value: r.name, maxLength: 60, autocomplete: 'off' });
       name.dataset.at = `${r.id}:name`;
       name.setAttribute('aria-label', 'Account name');
       name.addEventListener('input', () => { r.name = name.value; draft.dirty = true; });
       const box = el('div', { className: 'row' }, el('label', { className: 'name' }, el('span', { textContent: 'Account name' }), name));
+      const bank = el('input', { value: r.bank, maxLength: 40, autocomplete: 'off', placeholder: 'Optional' });
+      bank.dataset.at = `${r.id}:bank`;
+      bank.setAttribute('aria-label', `Bank or company for ${r.name}`);
+      bank.addEventListener('input', () => { r.bank = bank.value; draft.dirty = true; });
+      box.append(el('label', {}, el('span', { textContent: 'Bank or company' }), bank));
+      if (c.ai) {
+        box.classList.add('ai');
+        box.append(el('p', { className: 'check', textContent: 'Filled in for you. Please check it.' }));
+      }
       ['start', 'end'].forEach((k, i) => {
         const input = el('input', { value: c[k], inputMode: 'decimal', placeholder: '$', autocomplete: 'off' });
         input.dataset.at = `${r.id}:${k}`;
-        input.setAttribute('aria-label', `${r.name}, ${heads[i]}`);
-        input.addEventListener('input', () => { typeInto(r, y, k, input.value); draft.dirty = true; input.removeAttribute('aria-invalid'); drawTotal(); });
+        input.setAttribute('aria-label', `${fullName(r)}, ${heads[i]}`);
+        input.addEventListener('input', () => { typeInto(r, y, k, input.value); c.ai = false; draft.dirty = true; input.removeAttribute('aria-invalid'); drawTotal(); });
         input.addEventListener('blur', () => { const n = parseMoney(input.value); if (n !== null && !Number.isNaN(n) && input.value !== asInput(n)) { input.value = asInput(n); typeInto(r, y, k, input.value); } });
         box.append(el('label', {}, el('span', { textContent: heads[i] }), input));
       });
       if (r.fresh) {
         const x = el('button', { type: 'button', className: 'x', textContent: '×' });
-        x.setAttribute('aria-label', `Remove ${r.name}`);
+        x.setAttribute('aria-label', `Remove ${fullName(r)}`);
         x.addEventListener('click', () => { draft.rows = draft.rows.filter((q) => q !== r); drawRows(); $('add-type').focus(); });
         box.append(x);
       }
       if (HINTS[r.type]) box.append(el('p', { className: 'hint', textContent: HINTS[r.type] }));
       $('rows').append(box);
-    }
+      if (rows[at + 1]?.type !== r.type) {
+        const more = el('button', { type: 'button', className: 'link another', textContent: `+ Add another: ${TYPES[r.type][0].replace(' (net value)', '')}` });
+        more.addEventListener('click', () => addRow(r.type));
+        $('rows').append(more);
+      }
+    });
   }
   drawTotal();
 }
@@ -870,15 +901,16 @@ function checkDraft() {
   for (const row of draft.rows) {
     const name = row.name.trim();
     if (!name) return { msg: 'Give every account a name.', row, field: 'name' };
-    if (seen.has(name.toLowerCase())) return { msg: `Two accounts are called ${name}. Please rename one.`, row, field: 'name' };
-    seen.add(name.toLowerCase());
+    if (seen.has(nameKey(name, row.bank))) return { msg: `Two accounts are called ${fullName({ name, bank: row.bank.trim() })}. Add the bank to tell them apart.`, row, field: 'bank' };
+    seen.add(nameKey(name, row.bank));
+    const label = fullName({ name, bank: row.bank.trim() });
     for (const [key, c] of Object.entries(row.cells)) {
       const year = Number(key), start = parseMoney(c.start), end = parseMoney(c.end), debt = debtType(row.type);
       for (const [field, n] of [['start', start], ['end', end]]) {
-        if (Number.isNaN(n)) return { msg: `${name}: enter a dollar amount, such as 5,000.`, row, field, year };
-        if (debt && n < 0) return { msg: `${name}: enter the amount owed as a positive number.`, row, field, year };
+        if (Number.isNaN(n)) return { msg: `${label}: enter a dollar amount, such as 5,000.`, row, field, year };
+        if (debt && n < 0) return { msg: `${label}: enter the amount owed as a positive number.`, row, field, year };
       }
-      if (end === null && start !== null && !untouched(c)) return { msg: `${name}: add the balance ${year === THIS_YEAR ? 'now' : `at the end of ${year}`} too.`, row, field: 'end', year };
+      if (end === null && start !== null && !untouched(c)) return { msg: `${label}: add the balance ${year === THIS_YEAR ? 'now' : `at the end of ${year}`} too.`, row, field: 'end', year };
     }
   }
   return null;
@@ -896,13 +928,14 @@ $('pick-form').addEventListener('submit', (e) => {
   draft.step = 2;
   drawSetup();
 });
-$('add-row').addEventListener('click', () => {
-  const row = newRow($('add-type').value);
+function addRow(type) {
+  const row = newRow(type);
   draft.rows.push(row);
   draft.dirty = true;
   drawRows();
-  $('rows').querySelector(`[data-at="${row.id}:name"]`).select();
-});
+  $('rows').querySelector(`[data-at="${row.id}:bank"]`).focus();
+}
+$('add-row').addEventListener('click', () => addRow($('add-type').value));
 $('fill-year').addEventListener('change', (e) => { draft.year = Number(e.target.value); drawRows(); });
 $('fill-back').addEventListener('click', () => {
   if (draft.first) {
@@ -952,34 +985,168 @@ $('setup-skip').addEventListener('click', closeSetup);
 $('start-setup').addEventListener('click', openSetup);
 for (const id of ['update-all', 'update-stale']) $(id).addEventListener('click', openUpdateAll);
 
-/* ---------- AI entry ---------- */
-function nextInQueue() {
-  const u = queue.shift();
-  const match = state.accounts.find((a) => a.name.toLowerCase() === u.name.toLowerCase());
-  openForm({ ...u, id: match?.id, name: match?.name ?? u.name, type: match?.type ?? u.type }, 'ai');
+/* ---------- Say it or type it: AI fills in the rows ---------- */
+const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+let listening = null;
+function stopListening() { listening?.abort(); }
+function showStatus(node, msg, error) {
+  node.className = 'status' + (error ? ' error' : '');
+  node.textContent = msg;
 }
+// The browser turns speech into text, which lands in the text box for the person to check first.
+function addMic(button, box, status) {
+  if (!Speech) return;
+  button.hidden = false;
+  const label = button.querySelector('span');
+  button.addEventListener('click', () => {
+    if (listening) return listening.stop();
+    const heard = new Speech(), before = box.value.trim();
+    let problem = '';
+    Object.assign(heard, { lang: 'en-US', continuous: true, interimResults: true });
+    heard.addEventListener('result', (e) => {
+      const words = [...e.results].map((x) => x[0].transcript.trim()).join(' ');
+      box.value = `${before} ${words}`.trim().slice(0, box.maxLength);
+    });
+    heard.addEventListener('error', (e) => {
+      if (e.error === 'aborted') return;
+      problem = e.error === 'not-allowed' ? 'The microphone is blocked for this site. Allow it in your browser, or type instead.'
+        : e.error === 'no-speech' ? 'I didn’t hear anything. Press Speak to try again, or type instead.'
+        : 'Speaking isn’t working in this browser right now. You can type instead.';
+    });
+    heard.addEventListener('end', () => {
+      listening = null;
+      button.classList.remove('on');
+      label.textContent = 'Speak';
+      if (problem) showStatus(status, problem, true);
+      else if (status.textContent.startsWith('Listening')) showStatus(status, box.value.trim() ? 'Check the words above, then continue.' : '');
+    });
+    try { heard.start(); } catch { return showStatus(status, 'Speaking isn’t working in this browser right now. You can type instead.', true); }
+    listening = heard;
+    button.classList.add('on');
+    label.textContent = 'Stop';
+    showStatus(status, 'Listening… Press Stop when you’re done.');
+  });
+}
+async function askAi(text, accounts, year) {
+  let res;
+  try {
+    res = await fetch('/api/parse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, year: THIS_YEAR, defaultYear: year, accounts: accounts.map(({ name, bank, type }) => ({ name, bank: bank || undefined, type })) }),
+    });
+  } catch { throw new Error('The AI could not be reached.'); }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || 'The AI is not available right now.');
+  return (out.updates ?? []).filter((u) => TYPES[u.type]);
+}
+const same = (a, b) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+// Finds the row an update belongs to: a row, 'new', or a list of rows when it isn't clear which one is meant.
+function matchRow(u, used) {
+  const free = draft.rows.filter((r) => r.type === u.type && !used.has(`${r.id}:${u.year}`));
+  if (u.bank) {
+    const there = free.filter((r) => same(r.bank, u.bank));
+    if (there.length) return there.length === 1 ? there[0] : there.find((r) => same(r.name, u.name)) ?? there;
+    // An empty new row can take the bank's name. A saved account with no bank might be a different one, so ask.
+    const unnamed = free.filter((r) => !r.bank.trim()), empty = unnamed.find((r) => r.fresh && !Object.values(r.cells).some((c) => c.end.trim()));
+    return empty ?? (unnamed.length ? unnamed : 'new');
+  }
+  const named = free.filter((r) => same(r.name, u.name) || same(fullName(r), u.name));
+  if (named.length === 1) return named[0];
+  const options = named.length ? named : free;
+  return options.length > 1 ? options : options[0] ?? 'new';
+}
+function putUpdate(u, target) {
+  let row = target;
+  if (target === 'new') {
+    row = newRow(u.type);
+    if (u.name) row.name = u.name;
+    draft.rows.push(row);
+  }
+  if (u.bank && !row.bank.trim()) row.bank = u.bank;
+  if (u.start !== null) typeInto(row, u.year, 'start', asInput(u.start));
+  if (u.end !== null) typeInto(row, u.year, 'end', asInput(u.end));
+  cell(row, u.year).ai = true;
+  draft.dirty = true;
+  if (draft.first && !draft.years.includes(u.year)) {
+    draft.years = [...draft.years, u.year].sort((a, b) => b - a);
+    draft.step = draft.years.indexOf(draft.year) + 2;
+  }
+  return row;
+}
+function fillFrom(updates) {
+  const used = new Set(), unclear = [];
+  for (const u of updates) {
+    const target = matchRow(u, used);
+    if (Array.isArray(target)) unclear.push({ u, options: target });
+    else used.add(`${putUpdate(u, target).id}:${u.year}`);
+  }
+  drawSetup();
+  $('say-which').replaceChildren(...unclear.map(({ u, options }) => {
+    const box = el('div', { className: 'which' });
+    const amount = money(u.end ?? u.start), what = TYPES[u.type][0];
+    const pick = (label, target) => {
+      const b = el('button', { type: 'button', className: 'btn alt', textContent: label });
+      b.addEventListener('click', () => { putUpdate(u, target); box.remove(); const kept = [...$('say-which').children]; drawSetup(); $('say-which').replaceChildren(...kept); showDone(); });
+      return b;
+    };
+    box.append(el('strong', { textContent: `Which ${what} account has ${amount}?` }), el('div', { className: 'actions' }, ...options.map((r) => pick(fullName(r), r)), pick('A different one', 'new')));
+    return box;
+  }));
+  const showDone = () => {
+    const n = draft.rows.filter((r) => Object.values(r.cells).some((c) => c.ai)).length, left = $('say-which').children.length;
+    const other = [...new Set(updates.map((u) => u.year))].filter((y) => y !== draft.year);
+    showStatus($('say-status'), [n && `Filled in ${n} account${n === 1 ? '' : 's'}. Please check the green rows, because AI can mishear or misread.`, other.length && `Some of it is for ${other.join(', ')}.`, left && (left === 1 ? 'One question first:' : `${left} questions first:`)].filter(Boolean).join(' '));
+  };
+  showDone();
+  (unclear.length ? $('say-status') : $('rows').querySelector('.row.ai') ?? $('say-status')).scrollIntoView({ block: 'center' });
+}
+function resetSay() {
+  $('say-text').value = '';
+  $('say-status').textContent = '';
+  $('say-which').replaceChildren();
+}
+$('say-title').textContent = Speech ? 'Don’t want to type it all? Just say it' : 'Don’t want to fill in every box? Describe it in one go';
+addMic($('say-mic'), $('say-text'), $('say-status'));
+addMic($('ai-mic'), $('ai-text'), $('ai-status'));
+
+$('say-go').addEventListener('click', async () => {
+  const text = $('say-text').value.trim(), status = $('say-status'), mine = draft;
+  if (!text) { showStatus(status, 'Say or type something first.', true); return $('say-text').focus(); }
+  stopListening();
+  $('say-go').disabled = true;
+  showStatus(status, 'Filling in your list…');
+  try {
+    const updates = await askAi(text, draft.rows, draft.year);
+    if (draft !== mine) return;
+    if (!updates.length) return showStatus(status, 'I couldn’t find a balance in that. Try “I have $5,000 in savings and I owe $900 on my credit card”.', true);
+    fillFrom(updates);
+    $('say-text').value = '';
+  } catch (err) {
+    showStatus(status, `${err.message} You can still fill in the list yourself.`, true);
+  } finally {
+    $('say-go').disabled = false;
+  }
+});
+// The quick update opens the same list, with the changed rows filled in and highlighted.
 $('ai-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = $('ai-text').value.trim(), status = $('ai-status');
-  const say = (msg, error) => { status.className = 'status' + (error ? ' error' : ''); status.textContent = msg; };
-  if (!text) { say('Type a sentence first.', true); return $('ai-text').focus(); }
+  if (!text) { showStatus(status, 'Say or type something first.', true); return $('ai-text').focus(); }
+  stopListening();
   $('ai-go').disabled = true;
-  say('Reading your update…');
+  showStatus(status, 'Reading your update…');
   try {
-    const res = await fetch('/api/parse', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, year: THIS_YEAR, accounts: state.accounts.map(({ name, type }) => ({ name, type })) }),
-    });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(out.error || 'The AI is not available right now.');
-    const known = (out.updates ?? []).filter((u) => TYPES[u.type]);
-    if (!known.length) return say('I couldn’t find a balance in that. Try something like “My savings went from $5,000 to $8,000 this year”.', true);
-    say('');
-    queue = known; queueSize = known.length;
-    nextInQueue();
+    const updates = await askAi(text, state.accounts, THIS_YEAR);
+    if (!updates.length) return showStatus(status, 'I couldn’t find a balance in that. Try something like “My savings went from $5,000 to $8,000 this year”.', true);
+    if (document.querySelector('main').hidden || $('dialog').open) return showStatus(status, '');
+    openUpdateAll();
+    if (!updates.some((u) => u.year === draft.year)) draft.year = updates[0].year;
+    fillFrom(updates);
+    showStatus(status, '');
+    $('ai-text').value = '';
   } catch (err) {
-    say(`${err instanceof TypeError ? 'The AI could not be reached.' : err.message} You can still use “Type it in myself”.`, true);
+    showStatus(status, `${err.message} You can still use “Type it in myself”.`, true);
   } finally {
     $('ai-go').disabled = false;
   }
@@ -1132,7 +1299,6 @@ async function openAccount(nextUser) {
   demoChosen.set(false);
   if ($('auth').open) $('auth').close();
   if ($('dialog').open) $('dialog').close();
-  queue = [];
   draft = null;
   $('ai-status').textContent = $('csv-status').textContent = '';
   $('loading-text').textContent = 'Loading your accounts…';
