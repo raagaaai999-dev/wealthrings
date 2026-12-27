@@ -1390,7 +1390,7 @@ function finishListening() {
   if (!heard) return null;
   return new Promise((resolve) => {
     heard.addEventListener('end', resolve, { once: true });
-    setTimeout(resolve, 2000);
+    setTimeout(() => { heard.abort(); if (listening === heard) heard.dispatchEvent(new Event('end')); resolve(); }, 2000);
     heard.stop();
   });
 }
@@ -1405,15 +1405,21 @@ function showStatus(node, msg, error) {
 // On Android, live results repeat everything said so far ("my", "my Chase", "my Chase checking"), so there we wait for the finished phrase.
 const isAndroid = /android/i.test(navigator.userAgent);
 // Joins what the browser heard. A phrase that repeats or continues the one before it replaces it.
-function joinSpeech(phrases) {
+function joinSpeech(results) {
   const wordsOf = (t) => t.toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
   const kept = [];
-  for (const phrase of phrases.map((t) => t.trim()).filter(Boolean)) {
+  let lastIsFinal = true;
+  for (const { text, final } of results) {
+    const phrase = text.trim();
+    if (!phrase) continue;
     const now = wordsOf(phrase), last = wordsOf(kept.at(-1) ?? '');
     const same = last.findIndex((w, i) => w !== now[i]);
-    // The newest words are often corrected, such as "has 8 thousand" to "has $8,000".
-    const continues = last.length && (same < 0 || (same >= last.length - 2 && now[same]?.startsWith(last[same])));
-    if (continues) kept[kept.length - 1] = phrase; else if (!last.length || !now.every((w, i) => w === last[i])) kept.push(phrase);
+    // The newest words are often corrected, such as "has 8 thousand" to "has $8,000". Finished phrases aren't, so
+    // "I owe $2,000" and then "I owe $20,000 on my car loan" stay as two debts.
+    const continues = last.length && (same < 0 || (!lastIsFinal && same >= last.length - 2 && now[same]?.startsWith(last[same])));
+    if (!continues && last.length && now.every((w, i) => w === last[i])) continue;
+    if (continues) kept[kept.length - 1] = phrase; else kept.push(phrase);
+    lastIsFinal = final;
   }
   return kept.join(' ');
 }
@@ -1444,7 +1450,7 @@ function addMic(button, box, status) {
     heard.addEventListener('result', (e) => {
       if (listening !== heard) return;
       clearTimeout(quiet);
-      words = joinSpeech([...e.results].map((x) => x[0].transcript));
+      words = joinSpeech([...e.results].map((x) => ({ text: x[0].transcript, final: x.isFinal })));
       box.value = `${before} ${words}`.trim().slice(0, box.maxLength);
       showStatus(status, listeningText);
     });
@@ -1555,7 +1561,11 @@ addMic($('say-mic'), $('say-text'), $('say-status'));
 addMic($('ai-mic'), $('ai-text'), $('ai-status'));
 
 $('say-go').addEventListener('click', async () => {
-  await finishListening();
+  if (listening) {
+    $('say-go').disabled = true;
+    await finishListening();
+    $('say-go').disabled = false;
+  }
   const text = $('say-text').value.trim(), status = $('say-status'), mine = draft;
   if (!text) { showStatus(status, 'Say or type something first.', true); return $('say-text').focus(); }
   $('say-go').disabled = true;
@@ -1575,7 +1585,11 @@ $('say-go').addEventListener('click', async () => {
 // The quick update opens the same list, with the changed rows filled in and highlighted.
 $('ai-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  await finishListening();
+  if (listening) {
+    $('ai-go').disabled = true;
+    await finishListening();
+    $('ai-go').disabled = false;
+  }
   const text = $('ai-text').value.trim(), status = $('ai-status');
   if (!text) { showStatus(status, 'Say or type something first.', true); return $('ai-text').focus(); }
   $('ai-go').disabled = true;
