@@ -2,7 +2,7 @@
 // Never put a secret key (sb_secret_... or service_role), a database password or a Google client secret here.
 // While url or publishableKey is empty, the app runs without login.
 window.WEALTHRINGS_CONFIG = {
-  url: '',
+  url: 'https://bulkqwodobjfihxtvbzx.supabase.co',
   publishableKey: '',
   googleSignIn: false, // Turn on after Google is set up in Supabase.
 };
