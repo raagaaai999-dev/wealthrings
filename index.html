@@ -89,6 +89,29 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .or { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 0; }
 .btn.danger { background: var(--error); border-color: var(--error); }
 #save-status.error { color: var(--error); }
+.setup { max-width: 820px; margin: 0 auto; padding: 28px; }
+.setup h2 { font-size: 26px; line-height: 1.2; margin: 2px 0 6px; }
+.setup h2:focus { outline: none; }
+.setup h3, .setup legend { font-size: 15px; font-weight: 600; padding: 0; }
+.setup fieldset { border: 0; margin: 20px 0 0; padding: 0; min-width: 0; }
+.ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-top: 8px; }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 48px; border: 1px solid #c9d1c8; border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+.tick:has(:checked) { border-color: var(--brand); background: #eaf3ed; font-weight: 600; }
+.tick input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brand); }
+.rows { margin-top: 20px; }
+.rows h3 { padding: 16px 0 4px; }
+.cols, .row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 10px; }
+.cols { color: var(--muted); font-size: 14px; font-weight: 600; }
+.row { padding: 6px 0; align-items: center; }
+.row label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.row .hint { grid-column: 1 / -1; margin: 0; }
+.row input[aria-invalid=true] { border-color: var(--error); }
+.x { background: none; border: 0; border-radius: 9px; width: 44px; height: 44px; font-size: 22px; line-height: 1; color: var(--muted); }
+.adder { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.adder select { width: auto; flex: 0 1 260px; }
+.sum { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line); margin-top: 20px; padding: 14px 0 4px; }
+.sum strong { font-size: 24px; }
+.sum .actions { margin-top: 8px; }
 @media (max-width: 760px) {
   .welcome { padding: 24px 20px; margin-top: 12px; }
   .welcome h2 { font-size: 26px; }
@@ -103,6 +126,15 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
   .sheet { gap: 12px; }
   .big { font-size: 44px; }
   .canvas { height: 220px; }
+  .setup { padding: 20px 16px; }
+  .ticks { grid-template-columns: 1fr 1fr; }
+  .tick { padding: 8px 10px; }
+  .cols { display: none; }
+  .row { grid-template-columns: 1fr 1fr; padding: 12px 0; border-top: 1px solid #edf0eb; position: relative; }
+  .row .name { grid-column: 1 / -1; padding-right: 48px; }
+  .row label > span { position: static; width: auto; height: auto; clip-path: none; font-size: 13px; color: var(--muted); display: block; margin-bottom: 3px; }
+  .row .name > span { display: none; }
+  .row .x { position: absolute; right: 0; top: 12px; }
 }
 </style>
 </head>
@@ -143,13 +175,61 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
   </section>
 </div>
 
+<div class="wrap" id="setup" hidden>
+  <section class="card setup" aria-labelledby="setup-title">
+    <p class="muted" id="setup-step"></p>
+    <h2 id="setup-title" tabindex="-1"></h2>
+    <p class="muted" id="setup-note"></p>
+    <form id="pick-form">
+      <div id="picks"></div>
+      <fieldset>
+        <legend>How many past years do you want to add?</legend>
+        <p class="muted">We’ll go one year at a time. You can stop early, or add more later.</p>
+        <div class="ticks" id="past">
+          <label class="tick"><input type="radio" name="past" value="0" checked>Just this year</label>
+          <label class="tick"><input type="radio" name="past" value="1">1 past year</label>
+          <label class="tick"><input type="radio" name="past" value="3">3 past years</label>
+          <label class="tick"><input type="radio" name="past" value="5">5 past years</label>
+        </div>
+      </fieldset>
+      <p class="form-error" id="pick-error" role="alert"></p>
+      <div class="actions">
+        <button class="btn">Next: fill in balances</button>
+        <button class="link" id="setup-demo" type="button">Use the demo accounts instead</button>
+        <button class="link" id="setup-skip" type="button">Skip for now</button>
+      </div>
+    </form>
+    <form id="fill-form" novalidate>
+      <label id="fill-year-box" class="muted" style="display:inline-block;margin-top:14px">Year <select class="year" id="fill-year"></select></label>
+      <div class="rows" id="rows"></div>
+      <div class="adder">
+        <select id="add-type" aria-label="Kind of account to add"></select>
+        <button class="btn alt" id="add-row" type="button">Add another account</button>
+      </div>
+      <div class="sum">
+        <div><span id="fill-label"></span> <strong id="fill-total"></strong></div>
+        <p class="muted" id="fill-left"></p>
+        <p class="form-error" id="fill-error" role="alert"></p>
+        <div class="actions">
+          <button class="btn" id="fill-go"></button>
+          <button class="btn alt" id="fill-back" type="button"></button>
+          <button class="link" id="fill-finish" type="button">Save and finish now</button>
+        </div>
+      </div>
+    </form>
+  </section>
+</div>
+
 <main class="wrap">
   <section class="card" id="empty-account" hidden>
-    <h2>Your account is empty</h2>
-    <p class="muted">Add your first balance below, or start with a copy of the accounts in the demo.</p>
-    <div class="actions"><button class="btn alt" id="copy-demo" type="button">Copy the demo accounts</button></div>
+    <h2>Add your accounts to see your net worth</h2>
+    <p class="muted">Tick the accounts you have, then fill in the balances on one screen.</p>
+    <div class="actions">
+      <button class="btn" id="start-setup" type="button">Set up my accounts</button>
+      <button class="btn alt" id="copy-demo" type="button">Use the demo accounts</button>
+    </div>
   </section>
-  <section class="card hero" aria-labelledby="nw-title">
+  <section class="card hero" id="hero" aria-labelledby="nw-title">
     <div>
       <div class="head">
         <h2 id="nw-title">Total net worth</h2>
@@ -159,6 +239,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
       <div class="change" id="net-change"></div>
       <p class="muted">What you own minus what you owe, for the accounts entered here. The change includes money you added, not only growth.</p>
       <p class="muted" id="missing" style="margin-top:8px" hidden></p>
+      <button class="link" id="update-stale" type="button" hidden>Update all balances</button>
     </div>
     <div>
       <div class="canvas"><canvas id="net-chart" role="img" aria-label="Line chart of net worth at the end of each year. The yearly numbers table below has the same figures."></canvas></div>
@@ -172,24 +253,14 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
     </div>
   </section>
 
-  <section class="card" aria-labelledby="ai-title">
-    <h2 id="ai-title">Tell us what changed</h2>
-    <p class="muted">Type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
-    <form id="ai-form">
-      <textarea id="ai-text" rows="2" maxlength="400" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
-      <div class="actions">
-        <button class="btn" id="ai-go">Read my update</button>
-        <button class="btn alt" type="button" id="manual">Type it in myself</button>
-      </div>
-    </form>
-    <p class="status" id="ai-status" role="status"></p>
-  </section>
-
-  <div class="head">
-    <h2>Balance sheet, end of <span id="sheet-year"></span></h2>
-    <button class="link" id="toggle-all" type="button">Show all accounts</button>
+  <div class="head" id="sheet-head">
+    <div>
+      <h2>Balance sheet, end of <span id="sheet-year"></span></h2>
+      <button class="link" id="toggle-all" type="button">Show all accounts</button>
+    </div>
+    <button class="btn" id="update-all" type="button">Update all balances</button>
   </div>
-  <div class="sheet">
+  <div class="sheet" id="sheet">
     <section class="card" aria-labelledby="assets-title">
       <h2 id="assets-title">Assets: what you own</h2>
       <div class="total" id="assets-total"></div>
@@ -204,6 +275,19 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
     </section>
   </div>
 
+  <section class="card" aria-labelledby="ai-title">
+    <h2 id="ai-title">Quick update: tell us what changed</h2>
+    <p class="muted">Type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
+    <form id="ai-form">
+      <textarea id="ai-text" rows="2" maxlength="400" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
+      <div class="actions">
+        <button class="btn" id="ai-go">Read my update</button>
+        <button class="btn alt" type="button" id="manual">Type it in myself</button>
+      </div>
+    </form>
+    <p class="status" id="ai-status" role="status"></p>
+  </section>
+
   <section class="card" aria-labelledby="cash-title">
     <div class="head">
       <div>
@@ -213,10 +297,10 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
       <button class="btn alt" id="csv-btn" type="button">Upload CSV</button>
       <input type="file" id="csv" accept=".csv,text/csv" aria-label="Transactions CSV" hidden>
     </div>
-    <div class="canvas" style="margin-top:12px"><canvas id="cash-chart" role="img" aria-label="Bar chart of monthly income and expenses. The monthly numbers table below has the same figures."></canvas></div>
+    <div class="canvas" id="cash-box" style="margin-top:12px"><canvas id="cash-chart" role="img" aria-label="Bar chart of monthly income and expenses. The monthly numbers table below has the same figures."></canvas></div>
     <p class="status" id="csv-status" role="status"></p>
     <p class="muted">Use sample data with the columns date, description and amount. <a href="sample-transactions.csv" download>Download the sample CSV</a>. Leave out transfers between your own accounts, because they would count as income or expenses.</p>
-    <details class="more">
+    <details class="more" id="cash-more">
       <summary>See monthly numbers</summary>
       <div class="scroll"><table>
         <thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Left over</th></tr></thead>
@@ -247,6 +331,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
       <label><span id="start-label">Start of year</span><input id="f-start" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
       <label><span id="end-label">End of year</span><input id="f-end" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
     </div>
+    <p class="hint">Not sure about the start? Leave it blank. Use 0 if the account is new this year. For this year, the end is the balance now.</p>
     <p class="form-error" id="form-error" role="alert"></p>
     <div class="actions">
       <button class="btn">Save</button>
@@ -383,22 +468,53 @@ function el(tag, props = {}, ...kids) {
 
 /* ---------- Sums ---------- */
 const years = () => [...new Set(state.accounts.flatMap((a) => Object.keys(a.balances).map(Number)))].sort((a, b) => a - b);
+// One account's balance for a year. A missing year uses the last known balance, marked stale, so that
+// updating one account doesn't drop the others from the total. The end of the year before the first
+// entry is that entry's starting balance. A start of null means it isn't known.
+function balanceOf(a, year) {
+  const exact = a.balances[year];
+  const last = Object.keys(a.balances).map(Number).filter((y) => y < year).sort((x, y) => y - x)[0];
+  const carried = last === undefined ? null : a.balances[last].end;
+  if (exact) return { start: exact.start ?? carried, end: exact.end };
+  if (carried !== null) return { start: carried, end: carried, stale: last };
+  const next = a.balances[year + 1]?.start ?? null;
+  return next === null ? null : { start: null, end: next, implied: true };
+}
 function sum(accounts, year) {
-  const t = { start: 0, end: 0 };
+  // The change covers only accounts with a known start. "noStart" counts the rest.
+  const t = { start: 0, end: 0, change: 0, known: 0, noStart: 0, stale: 0, missing: 0 };
   for (const a of accounts) {
-    const b = a.balances[year];
-    if (b) { t.start += b.start; t.end += b.end; }
+    const b = balanceOf(a, year);
+    if (!b) { t.missing++; continue; }
+    t.end = round(t.end + b.end);
+    if (b.stale) t.stale++;
+    if (b.start === null) { t.noStart++; continue; }
+    t.known++;
+    t.start = round(t.start + b.start);
+    t.change = round(t.change + b.end - b.start);
   }
-  return { start: round(t.start), end: round(t.end), change: round(t.end - t.start) };
+  return t;
 }
-function totals(year) {
-  const assets = sum(state.accounts.filter((a) => !isDebt(a)), year);
-  const debts = sum(state.accounts.filter(isDebt), year);
-  const start = round(assets.start - debts.start), end = round(assets.end - debts.end);
-  return { assets, debts, start, end, change: round(end - start) };
+function totals(year, accounts = state.accounts) {
+  const assets = sum(accounts.filter((a) => !isDebt(a)), year);
+  const debts = sum(accounts.filter(isDebt), year);
+  const t = { assets, debts };
+  for (const k of ['start', 'end', 'change']) t[k] = round(assets[k] - debts[k]);
+  for (const k of ['known', 'noStart', 'stale', 'missing']) t[k] = assets[k] + debts[k];
+  return t;
 }
-const percent = (t) => (t.start > 0 ? (t.change / t.start * 100).toFixed(1).replace('-', '−') + '%' : '–');
+// The first year's starting balances give the chart one earlier point, if every one of them is known.
+function chartYears(list) {
+  if (!list.length) return list;
+  const first = list[0], t = totals(first);
+  return t.known && !t.noStart ? [first - 1, ...list] : list;
+}
+const percent = (t) => (t.known && t.start > 0 ? (t.change / t.start * 100).toFixed(1).replace('-', '−') + '%' : '–');
 const debtChange = (n) => (n < 0 ? `${money(-n)} less owed` : n > 0 ? `${money(n)} more owed` : 'No change');
+function changeText(t, debt, year) {
+  if (!t.known) return t.noStart ? 'No starting balance' : '';
+  return debt ? debtChange(t.change) : `${signed(t.change)} in ${year}`;
+}
 
 /* ---------- Drawing ---------- */
 let netChart, cashChart;
@@ -412,7 +528,7 @@ function drawCharts(list) {
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   Chart.defaults.font.size = 13;
   Chart.defaults.animation = false;
-  const labels = list.map(String), data = list.map((y) => totals(y).end);
+  const points = chartYears(list), labels = points.map(String), data = points.map((y) => totals(y).end);
   if (!netChart) {
     netChart = new Chart($('net-chart'), {
       type: 'line',
@@ -461,13 +577,15 @@ function drawSide(target, side, year) {
       openGroups[box.open ? 'add' : 'delete'](key);
       updateToggle();
     });
-    box.append(el('summary', {}, el('span', { textContent: g.label }), el('span', { className: 'num' }, money(t.end), el('small', { textContent: debt ? debtChange(t.change) : `${signed(t.change)} in ${year}` }))));
+    box.append(el('summary', {}, el('span', { textContent: g.label }), el('span', { className: 'num' }, money(t.end), el('small', { textContent: changeText(t, debt, year) }))));
     for (const a of all) {
-      const b = a.balances[year];
+      const b = balanceOf(a, year), exact = a.balances[year];
+      const detail = !b ? `for ${year}` : b.stale ? `Not updated since ${b.stale}` : b.implied ? `From the start of ${year + 1}`
+        : b.start === null ? 'No starting balance' : debt ? debtChange(round(b.end - b.start)) : signed(round(b.end - b.start));
       const row = el('button', { type: 'button', className: 'acct' },
-        el('span', {}, a.name, el('span', { className: 'edit', textContent: b ? 'Edit' : 'Add balance' })),
-        el('span', { className: 'num' }, b ? money(b.end) : 'No balance', el('small', { textContent: b ? (debt ? debtChange(round(b.end - b.start)) : signed(round(b.end - b.start))) : `for ${year}` })));
-      row.addEventListener('click', () => openForm({ id: a.id, name: a.name, type: a.type, year, start: b?.start ?? null, end: b?.end ?? null }, 'edit'));
+        el('span', {}, a.name, el('span', { className: 'edit', textContent: exact ? 'Edit' : 'Add balance' })),
+        el('span', { className: 'num' }, b ? money(b.end) : 'No balance', el('small', { textContent: detail })));
+      row.addEventListener('click', () => openForm({ id: a.id, name: a.name, type: a.type, year, start: exact?.start ?? null, end: exact?.end ?? null }, 'edit'));
       box.append(row);
     }
     if (!all.length) box.append(el('p', { className: 'muted empty', textContent: 'Nothing added yet.' }));
@@ -484,20 +602,28 @@ function render() {
   if (!list.includes(shownYear)) shownYear = list.at(-1) ?? THIS_YEAR;
   const y = shownYear, t = totals(y);
   $('sample-pill').hidden = !state.sample;
-  $('empty-account').hidden = !user || state.accounts.length > 0;
+  const empty = !state.accounts.length;
+  $('empty-account').hidden = !empty;
+  $('hero').hidden = $('sheet-head').hidden = $('sheet').hidden = empty;
+  $('cash-box').hidden = $('cash-more').hidden = !state.months.length;
   $('year').replaceChildren(...(list.length ? list : [y]).toReversed().map((n) => new Option(n, n, false, n === y)));
   $('net').textContent = money(t.end);
   const arrow = t.change > 0 ? '▲ ' : t.change < 0 ? '▼ ' : '';
-  $('net-change').textContent = !list.length ? 'Add your first account below.' : t.change ? `${arrow}${money(Math.abs(t.change))}${t.start > 0 ? ` (${Math.abs(t.change / t.start * 100).toFixed(1)}%)` : ''} in ${y}` : `No change in ${y}`;
-  const missing = state.accounts.filter((a) => !a.balances[y]).length;
-  $('missing').hidden = !missing;
-  $('missing').textContent = `${missing} account${missing === 1 ? ' has' : 's have'} no ${y} balance, so ${missing === 1 ? 'it isn’t' : 'they aren’t'} in this total.`;
-  $('years').replaceChildren(...list.toReversed().map((n) => { const s = totals(n); return tableRow([n, money(s.start), money(s.end), signed(s.change), percent(s)]); }));
+  $('net-change').textContent = !t.known ? `Add starting balances to see the change in ${y}` : t.change ? `${arrow}${money(Math.abs(t.change))}${t.start > 0 ? ` (${Math.abs(t.change / t.start * 100).toFixed(1)}%)` : ''} in ${y}` : `No change in ${y}`;
+  const count = (n, one, many) => `${n} account${n === 1 ? ` ${one}` : `s ${many}`}`;
+  const notes = [];
+  if (t.stale) notes.push(`${count(t.stale, 'isn’t', 'aren’t')} updated for ${y} yet, so the total uses the last known balance.`);
+  if (t.missing) notes.push(`${count(t.missing, 'has', 'have')} no balance for ${y}, so ${t.missing === 1 ? 'it isn’t' : 'they aren’t'} in this total.`);
+  if (t.noStart && t.known) notes.push(`${count(t.noStart, 'has', 'have')} no starting balance, so ${t.noStart === 1 ? 'it isn’t' : 'they aren’t'} in the change.`);
+  $('missing').hidden = !notes.length;
+  $('missing').textContent = notes.join(' ');
+  $('update-stale').hidden = !notes.length;
+  $('years').replaceChildren(...list.toReversed().map((n) => { const s = totals(n); return tableRow([n, s.noStart ? '–' : money(s.start), money(s.end), s.known ? signed(s.change) : '–', percent(s)]); }));
   $('sheet-year').textContent = y;
   $('assets-total').textContent = money(t.assets.end);
-  $('assets-change').textContent = `${signed(t.assets.change)} in ${y}`;
+  $('assets-change').textContent = changeText(t.assets, false, y);
   $('liab-total').textContent = money(t.debts.end);
-  $('liab-change').textContent = `${debtChange(t.debts.change)}${t.debts.change ? ` in ${y}` : ''}`;
+  $('liab-change').textContent = changeText(t.debts, true, y);
   drawSide($('assets'), 'asset', y);
   drawSide($('liabilities'), 'liability', y);
   updateToggle();
@@ -511,6 +637,7 @@ for (const [key, g] of Object.entries(GROUPS)) {
   for (const [t, [label, group]] of Object.entries(TYPES)) if (group === key) og.append(new Option(label, t));
   $('f-type').append(og);
 }
+const newId = () => 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let editing = null, queue = [], queueSize = 0;
 const asInput = (n) => (n === null || n === undefined ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
 
@@ -521,7 +648,7 @@ function openForm(d, mode) {
   if (mode === 'ai') {
     if (queueSize > 1) parts.push(`Update ${queueSize - queue.length} of ${queueSize}.`);
     parts.push(d.id ? `This updates your existing ${d.name} account.` : 'This adds a new account.');
-    if (d.start === null || d.end === null) parts.push('You didn’t mention one of the balances, so please fill it in.');
+    if (d.start === null || d.end === null) parts.push('One of the balances wasn’t mentioned. Fill it in if you know it.');
   }
   $('dialog-note').textContent = parts.join(' ');
   $('f-name').value = d.name ?? '';
@@ -536,11 +663,10 @@ function openForm(d, mode) {
   if (!$('dialog').open) $('dialog').showModal();
 }
 function suggestStart() {
-  // Last year's ending balance is this year's starting balance.
+  // The last known balance is this year's starting balance.
   if ($('f-start').value) return;
-  const a = findAccount($('f-name').value);
-  const prior = a?.balances[Number($('f-year').value) - 1];
-  if (prior) $('f-start').value = asInput(prior.end);
+  const a = findAccount($('f-name').value), year = Number($('f-year').value);
+  if (a && !a.balances[year]) $('f-start').value = asInput(balanceOf(a, year)?.start);
 }
 const findAccount = (name) => state.accounts.find((a) => (editing?.id ? a.id === editing.id : a.name.toLowerCase() === name.trim().toLowerCase()));
 function typeChanged() {
@@ -560,7 +686,7 @@ $('acct-form').addEventListener('submit', (e) => {
   const bad = (msg, id) => { $('form-error').textContent = msg; $(id).focus(); };
   if (!name) return bad('Give the account a name.', 'f-name');
   if (!Number.isInteger(year) || year < 1990 || year > THIS_YEAR + 1) return bad(`Enter a year between 1990 and ${THIS_YEAR + 1}.`, 'f-year');
-  if (start === null || Number.isNaN(start)) return bad('Enter the starting balance as a dollar amount, such as 5,000. Use 0 for a new account.', 'f-start');
+  if (Number.isNaN(start)) return bad('Enter the starting balance as a dollar amount, such as 5,000, or leave it blank if you don’t know it.', 'f-start');
   if (end === null || Number.isNaN(end)) return bad('Enter the ending balance as a dollar amount, such as 5,000.', 'f-end');
   const debt = GROUPS[TYPES[type][1]].side === 'liability';
   if (debt && (start < 0 || end < 0)) return bad('Enter the amount owed as a positive number.', start < 0 ? 'f-start' : 'f-end');
@@ -568,7 +694,7 @@ $('acct-form').addEventListener('submit', (e) => {
   if (editing.id && twin && twin.id !== editing.id) return bad('Another account already has that name.', 'f-name');
   let a = editing.id ? state.accounts.find((x) => x.id === editing.id) : twin;
   if (!a) {
-    a = { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), balances: {} };
+    a = { id: newId(), balances: {} };
     state.accounts.push(a);
   }
   Object.assign(a, { name, type });
@@ -597,6 +723,234 @@ $('delete').addEventListener('click', () => {
 });
 $('dialog').addEventListener('close', () => { $('delete').textContent = 'Delete account'; delete $('delete').dataset.sure; });
 $('manual').addEventListener('click', () => { queue = []; openForm({}, 'add'); });
+
+/* ---------- Guided setup and "Update all balances" ---------- */
+// The draft holds what is typed for each account and year. Nothing is saved until "Save all balances".
+let draft = null;
+const PICK_LABELS = { liquid: 'Everyday money and investments', retirement: 'Retirement', other: 'Other things you own', cards: 'Credit cards', loans: 'Loans' };
+const debtType = (type) => GROUPS[TYPES[type][1]].side === 'liability';
+for (const [key, g] of Object.entries(GROUPS)) {
+  const types = Object.entries(TYPES).filter(([, t]) => t[1] === key);
+  const ticks = el('div', { className: 'ticks' });
+  for (const [t, [label]] of types) ticks.append(el('label', { className: 'tick' }, el('input', { type: 'checkbox', value: t }), label));
+  $('picks').append(el('fieldset', {}, el('legend', { textContent: PICK_LABELS[key] }), ticks));
+  $('add-type').append(el('optgroup', { label: g.label }, ...types.map(([t, [label]]) => new Option(label, t))));
+}
+function newRow(type) {
+  const base = TYPES[type][0].replace(' (net value)', ''), names = new Set(draft.rows.map((r) => r.name.trim().toLowerCase()));
+  let name = base;
+  for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+  return { id: newId(), name, type, fresh: true, saved: {}, cells: {} };
+}
+// The text shown for one account and year. It starts from the saved balance. If there is none, it suggests
+// the last known balance as the start, and the next year's starting balance as the end.
+function cell(row, year) {
+  if (row.cells[year]) return row.cells[year];
+  const b = row.saved[year];
+  if (b) return (row.cells[year] = { start: asInput(b.start), end: asInput(b.end) });
+  const all = draftBalances(row), start = asInput(balanceOf({ balances: all }, year)?.start), end = asInput(all[year + 1]?.start);
+  return (row.cells[year] = { start, end, hint: { start, end } });
+}
+// The end of one year is the start of the next, so if the two matched before an edit, they still match after it.
+function typeInto(row, year, field, text) {
+  const c = cell(row, year), old = c[field];
+  const [y, f] = field === 'end' ? [year + 1, 'start'] : [year - 1, 'end'];
+  if (row.cells[y] || row.saved[y]) {
+    const other = cell(row, y);
+    if (parseMoney(other[f]) === parseMoney(old)) {
+      if (other.hint && other.hint[f] === other[f]) other.hint[f] = text;
+      other[f] = text;
+    }
+  }
+  c[field] = text;
+}
+// Suggestions nobody changed are not entries. Unreadable amounts are ignored here, and checkDraft reports them on save.
+const untouched = (c) => Boolean(c.hint) && c.start === c.hint.start && c.end === c.hint.end;
+function draftBalances(row) {
+  const out = { ...row.saved };
+  for (const [year, c] of Object.entries(row.cells)) {
+    if (untouched(c)) continue;
+    const start = parseMoney(c.start), end = parseMoney(c.end);
+    if (end === null) delete out[year];
+    else if (!Number.isNaN(end)) out[year] = { start: Number.isNaN(start) ? null : start, end };
+  }
+  return out;
+}
+const draftAccounts = () => draft.rows.map(({ id, name, type, ...row }) => ({ id, name: name.trim(), type, balances: draftBalances(row) }));
+
+function openSetup() {
+  draft = { first: true, step: 1, rows: [], year: THIS_YEAR, years: [THIS_YEAR], dirty: false };
+  $('past').querySelector('input').checked = true;
+  for (const box of $('picks').querySelectorAll('input')) box.checked = false;
+  drawSetup();
+}
+function openUpdateAll() {
+  draft = { first: false, step: 2, year: THIS_YEAR, dirty: false, rows: state.accounts.map((a) => ({ id: a.id, name: a.name, type: a.type, saved: a.balances, cells: {} })) };
+  drawSetup();
+}
+function closeSetup() {
+  draft = null;
+  show('app');
+  scrollTo(0, 0);
+}
+function drawSetup() {
+  const pick = draft.step === 1;
+  show('setup');
+  $('pick-form').hidden = !pick;
+  $('fill-form').hidden = pick;
+  $('pick-error').textContent = $('fill-error').textContent = '';
+  if (draft.first && !pick) draft.year = draft.years[draft.step - 2];
+  const y = draft.year, past = draft.first && y !== THIS_YEAR, next = draft.first ? draft.years[draft.step - 1] : undefined;
+  $('setup-step').textContent = draft.first ? (pick ? 'Step 1' : `Step ${draft.step} of ${draft.years.length + 1}`) : '';
+  $('setup-title').textContent = pick ? 'What do you have?' : draft.first ? (past ? `Now go back to ${y}` : `Your ${y} balances`) : 'Update all balances';
+  $('setup-note').textContent = pick ? 'Tick everything that applies. If you have two of something, you can add the second on the next screen.'
+    : past ? `The end of ${y} is filled in from the start of ${y + 1}, so you only need the start of ${y}. Use 0 if you didn’t have the account yet, and leave anything you don’t know blank.`
+    : `Don’t know a starting balance? Leave it blank. Use 0 if the account was opened that year. ${draft.first ? 'You can rename any account.' : 'Accounts you leave blank keep their last known balance.'} Please use sample numbers only.`;
+  $('fill-go').textContent = next ? `Next: ${next}` : 'Save all balances';
+  $('fill-finish').hidden = !next;
+  $('fill-year-box').hidden = draft.first;
+  $('fill-back').textContent = draft.first ? 'Back' : 'Cancel';
+  delete $('fill-back').dataset.sure;
+  if (!pick) {
+    const list = new Set(years());
+    for (let y = THIS_YEAR; y > THIS_YEAR - 6; y--) list.add(y);
+    $('fill-year').replaceChildren(...[...list].sort((a, b) => b - a).map((y) => new Option(y === THIS_YEAR ? `${y} (this year)` : y, y, false, y === draft.year)));
+    drawRows();
+  }
+  scrollTo(0, 0);
+  $('setup-title').focus({ preventScroll: true });
+}
+function drawRows() {
+  const y = draft.year, now = y === THIS_YEAR;
+  $('rows').replaceChildren();
+  for (const [key, g] of Object.entries(GROUPS)) {
+    const rows = draft.rows.filter((r) => TYPES[r.type][1] === key);
+    if (!rows.length) continue;
+    const debt = g.side === 'liability';
+    const heads = [debt ? `Owed at start of ${y}` : `Start of ${y}`, debt ? (now ? 'Owed now' : `Owed at end of ${y}`) : now ? 'Balance now' : `End of ${y}`];
+    $('rows').append(el('h3', { textContent: g.label }), el('div', { className: 'cols' }, el('span', { textContent: 'Account' }), ...heads.map((h) => el('span', { textContent: h }))));
+    for (const r of rows) {
+      const c = cell(r, y);
+      const name = el('input', { value: r.name, maxLength: 60, autocomplete: 'off' });
+      name.dataset.at = `${r.id}:name`;
+      name.setAttribute('aria-label', 'Account name');
+      name.addEventListener('input', () => { r.name = name.value; draft.dirty = true; });
+      const box = el('div', { className: 'row' }, el('label', { className: 'name' }, el('span', { textContent: 'Account name' }), name));
+      ['start', 'end'].forEach((k, i) => {
+        const input = el('input', { value: c[k], inputMode: 'decimal', placeholder: '$', autocomplete: 'off' });
+        input.dataset.at = `${r.id}:${k}`;
+        input.setAttribute('aria-label', `${r.name}, ${heads[i]}`);
+        input.addEventListener('input', () => { typeInto(r, y, k, input.value); draft.dirty = true; input.removeAttribute('aria-invalid'); drawTotal(); });
+        input.addEventListener('blur', () => { const n = parseMoney(input.value); if (n !== null && !Number.isNaN(n) && input.value !== asInput(n)) { input.value = asInput(n); typeInto(r, y, k, input.value); } });
+        box.append(el('label', {}, el('span', { textContent: heads[i] }), input));
+      });
+      if (r.fresh) {
+        const x = el('button', { type: 'button', className: 'x', textContent: '×' });
+        x.setAttribute('aria-label', `Remove ${r.name}`);
+        x.addEventListener('click', () => { draft.rows = draft.rows.filter((q) => q !== r); drawRows(); $('add-type').focus(); });
+        box.append(x);
+      }
+      if (HINTS[r.type]) box.append(el('p', { className: 'hint', textContent: HINTS[r.type] }));
+      $('rows').append(box);
+    }
+  }
+  drawTotal();
+}
+function drawTotal() {
+  const t = totals(draft.year, draftAccounts());
+  const y = draft.year, past = draft.first && y !== THIS_YEAR;
+  const left = draft.rows.filter((r) => { const c = cell(r, y); return !c.end.trim() || (past && !c.start.trim()); }).length;
+  $('fill-label').textContent = y === THIS_YEAR ? 'Net worth now' : `Net worth at the end of ${y}`;
+  $('fill-total').textContent = money(t.end);
+  $('fill-left').textContent = !draft.rows.length ? 'Add an account to begin.' : left ? `${left} of ${draft.rows.length} still to fill in for ${y}` : `All ${draft.rows.length} filled in for ${y}`;
+}
+// Returns the first problem as { msg, row, field, year }, or null.
+function checkDraft() {
+  const seen = new Set();
+  for (const row of draft.rows) {
+    const name = row.name.trim();
+    if (!name) return { msg: 'Give every account a name.', row, field: 'name' };
+    if (seen.has(name.toLowerCase())) return { msg: `Two accounts are called ${name}. Please rename one.`, row, field: 'name' };
+    seen.add(name.toLowerCase());
+    for (const [key, c] of Object.entries(row.cells)) {
+      const year = Number(key), start = parseMoney(c.start), end = parseMoney(c.end), debt = debtType(row.type);
+      for (const [field, n] of [['start', start], ['end', end]]) {
+        if (Number.isNaN(n)) return { msg: `${name}: enter a dollar amount, such as 5,000.`, row, field, year };
+        if (debt && n < 0) return { msg: `${name}: enter the amount owed as a positive number.`, row, field, year };
+      }
+      if (end === null && start !== null && !untouched(c)) return { msg: `${name}: add the balance ${year === THIS_YEAR ? 'now' : `at the end of ${year}`} too.`, row, field: 'end', year };
+    }
+  }
+  return null;
+}
+$('pick-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const picked = [...$('picks').querySelectorAll('input:checked')].map((b) => b.value);
+  if (!picked.length) { $('pick-error').textContent = 'Tick at least one account to continue.'; return; }
+  // Going back and changing the ticks keeps what was already typed.
+  draft.rows = draft.rows.filter((r) => picked.includes(r.type));
+  for (const type of picked) if (!draft.rows.some((r) => r.type === type)) draft.rows.push(newRow(type));
+  const past = Number($('past').querySelector('input:checked').value);
+  draft.years = Array.from({ length: past + 1 }, (_, i) => THIS_YEAR - i);
+  for (const r of draft.rows) for (const y of Object.keys(r.cells)) if (!draft.years.includes(Number(y))) delete r.cells[y];
+  draft.step = 2;
+  drawSetup();
+});
+$('add-row').addEventListener('click', () => {
+  const row = newRow($('add-type').value);
+  draft.rows.push(row);
+  draft.dirty = true;
+  drawRows();
+  $('rows').querySelector(`[data-at="${row.id}:name"]`).select();
+});
+$('fill-year').addEventListener('change', (e) => { draft.year = Number(e.target.value); drawRows(); });
+$('fill-back').addEventListener('click', () => {
+  if (draft.first) {
+    for (const box of $('picks').querySelectorAll('input')) box.checked = draft.rows.some((r) => r.type === box.value);
+    draft.step--;
+    return drawSetup();
+  }
+  if (draft.dirty && $('fill-back').dataset.sure !== 'yes') {
+    $('fill-back').dataset.sure = 'yes';
+    $('fill-back').textContent = 'Discard changes? Press again';
+    return;
+  }
+  closeSetup();
+});
+// Shows the first problem, if there is one, and returns whether the draft can be saved.
+function draftIsReady() {
+  $('fill-error').textContent = '';
+  if (!draft.rows.length) { $('fill-error').textContent = 'Add an account first.'; return false; }
+  const bad = checkDraft();
+  if (!bad) return true;
+  if (bad.year && bad.year !== draft.year) {
+    if (draft.first) draft.step = draft.years.indexOf(bad.year) + 2; else draft.year = bad.year;
+    drawSetup();
+  }
+  $('fill-error').textContent = bad.msg;
+  const input = $('rows').querySelector(`[data-at="${bad.row.id}:${bad.field}"]`);
+  input.setAttribute('aria-invalid', 'true');
+  input.focus();
+  return false;
+}
+$('fill-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!draftIsReady()) return;
+  if (draft.first && draft.step <= draft.years.length) { draft.step++; return drawSetup(); }
+  saveDraft();
+});
+$('fill-finish').addEventListener('click', () => { if (draftIsReady()) saveDraft(); });
+function saveDraft() {
+  state.accounts = draftAccounts();
+  shownYear = !draft.first && years().includes(draft.year) ? draft.year : null;
+  const kept = save();
+  closeSetup();
+  $('ai-status').className = 'status';
+  $('ai-status').textContent = kept ? '' : 'This browser blocked saving, so your balances will be gone when you close the page.';
+}
+$('setup-skip').addEventListener('click', closeSetup);
+$('start-setup').addEventListener('click', openSetup);
+for (const id of ['update-all', 'update-stale']) $(id).addEventListener('click', openUpdateAll);
 
 /* ---------- AI entry ---------- */
 function nextInQueue() {
@@ -705,6 +1059,7 @@ function replaceState(next, button, ask) {
   state = next; shownYear = null; openGroups.clear();
   $('ai-status').textContent = $('csv-status').textContent = '';
   save(); render(); scrollTo(0, 0);
+  if (!next.accounts.length) openSetup();
 }
 $('reset').addEventListener('click', (e) => replaceState(freshSample(), e.target, 'Replace your entries? Press again'));
 $('clear').addEventListener('click', (e) => replaceState({ sample: false, accounts: [], months: [] }, e.target, 'Remove everything? Press again'));
@@ -723,9 +1078,11 @@ const demoChosen = {
 function show(view) {
   $('welcome').hidden = view !== 'welcome';
   $('loading').hidden = view !== 'loading';
+  $('setup').hidden = view !== 'setup';
   document.querySelector('main').hidden = document.querySelector('footer').hidden = view !== 'app';
   $('sample-pill').hidden = view !== 'app' || !state.sample;
-  $('sign-in').hidden = !cloud || Boolean(user) || view !== 'app';
+  const inside = view === 'app' || view === 'setup';
+  $('sign-in').hidden = !cloud || Boolean(user) || !inside;
   $('sign-out').hidden = $('user-email').hidden = !user || view === 'welcome';
   $('delete-account').hidden = !user;
   $('user-email').textContent = user?.email ?? '';
@@ -762,7 +1119,7 @@ async function pushSaves() {
   }
   saveStatus('Saved');
 }
-addEventListener('beforeunload', (e) => { if (unsaved || saving) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (unsaved || saving || draft?.dirty) e.preventDefault(); });
 
 async function fetchSaved() {
   const { data, error } = await cloud.from('wealth_data').select('data').eq('user_id', user.id).maybeSingle();
@@ -776,6 +1133,7 @@ async function openAccount(nextUser) {
   if ($('auth').open) $('auth').close();
   if ($('dialog').open) $('dialog').close();
   queue = [];
+  draft = null;
   $('ai-status').textContent = $('csv-status').textContent = '';
   $('loading-text').textContent = 'Loading your accounts…';
   $('loading-actions').hidden = true;
@@ -784,7 +1142,7 @@ async function openAccount(nextUser) {
     state = await fetchSaved();
     shownYear = null;
     openGroups.clear();
-    show('app');
+    if (state.accounts.length) show('app'); else openSetup();
   } catch (err) {
     console.error('Load failed', err.message);
     $('loading-text').textContent = 'Your accounts could not be loaded. Nothing has been changed.';
@@ -906,7 +1264,15 @@ $('try-demo').addEventListener('click', () => { demoChosen.set(true); show('app'
 $('sign-out').addEventListener('click', (e) => signOut(e.target));
 $('loading-sign-out').addEventListener('click', (e) => signOut(e.target));
 $('retry').addEventListener('click', () => openAccount(user));
-$('copy-demo').addEventListener('click', () => { state = load(); shownYear = null; save(); render(); });
+for (const id of ['copy-demo', 'setup-demo']) {
+  $(id).addEventListener('click', () => {
+    const demo = load();
+    state = demo.accounts.length ? demo : freshSample();
+    shownYear = null;
+    save();
+    closeSetup();
+  });
+}
 
 if (!cloud) {
   show('app');
