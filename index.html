@@ -101,10 +101,33 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .user .pill { margin-left: 0; white-space: nowrap; }
 #user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user .link { flex: none; }
-.welcome { max-width: 620px; margin: 6vh auto 0; padding: 36px; }
-.mark { width: 84px; display: block; margin-bottom: 18px; }
-.welcome h2 { font-size: 32px; line-height: 1.2; margin-bottom: 10px; }
-.welcome .actions { margin: 22px 0 14px; }
+.on-landing header { position: absolute; z-index: 1; inset: 0 0 auto; max-width: none; color: #fff; padding-inline: max(24px, calc((100% - 1112px) / 2)); }
+.on-landing header svg { stroke: #fff; }
+.on-landing header .link { color: #fff; font-size: 16px; padding: 10px 2px; }
+.on-landing :is(header, .landing) :focus-visible { outline-color: #fff; }
+.landing { position: relative; overflow: hidden; padding-top: 76px; background: var(--deep); color: #fff; }
+.landing-rings { position: absolute; width: 900px; right: -260px; top: -200px; opacity: .1; }
+.pitch { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; padding-block: 48px 64px; }
+.pitch h2 { font-size: 50px; line-height: 1.08; letter-spacing: -1px; text-wrap: balance; }
+.lead { font-size: 19px; color: #d3e3d8; margin-top: 18px; max-width: 34em; }
+.pitch .actions { gap: 12px; margin: 28px 0 14px; }
+.pitch .btn { font-size: 17px; padding: 14px 24px; }
+.btn.light { background: #fff; color: var(--deep); border-color: #fff; }
+.btn.outline { background: transparent; color: #fff; border: 2px solid #fff; }
+.small { font-size: 14px; color: #d3e3d8; }
+.notice { margin: 0 0 14px; }
+.preview { margin: 0; background: #fff; color: var(--text); border-radius: 18px; padding: 22px 24px 18px; box-shadow: 0 24px 60px rgb(0 0 0 / .3); }
+.preview figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-weight: 600; }
+.preview .pill { margin: 0; font-weight: 400; }
+.preview .change { display: inline-block; background: #eaf3ed; color: var(--brand); margin: 4px 0 6px; }
+.preview .legend { margin: 8px 0 0; }
+.preview svg { display: block; width: 100%; margin-top: 10px; }
+.how { padding-block: 44px 40px; }
+.how > h2 { font-size: 26px; }
+.how ol { list-style: none; counter-reset: step; margin: 20px 0 28px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.how li { counter-increment: step; border-top: 3px solid var(--brand); padding-top: 14px; }
+.how h3 { font-size: 18px; margin-bottom: 4px; }
+.how h3::before { content: counter(step) ". "; color: var(--brand); }
 .wide { width: 100%; }
 .or { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 0; }
 .btn.danger { background: var(--error); border-color: var(--error); }
@@ -154,14 +177,26 @@ a.btn { display: inline-block; text-decoration: none; }
 .sum { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line); margin-top: 20px; padding: 14px 0 4px; }
 .sum strong { font-size: 24px; }
 .sum .actions { margin-top: 8px; }
+@media (max-width: 1040px) {
+  .pitch { gap: 32px; }
+  .pitch h2 { font-size: 38px; }
+  .pitch .btn { font-size: 16px; padding-inline: 16px; }
+}
 @media (max-width: 760px) {
-  .welcome { padding: 24px 20px; margin-top: 12px; }
+  .landing-rings { width: 620px; right: -400px; top: -120px; }
+  .on-landing header { padding-inline: 16px; }
+  .pitch { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 16px 32px; }
+  .pitch h2 { font-size: 34px; letter-spacing: -.5px; }
+  .lead { font-size: 17px; margin-top: 12px; }
+  .pitch .actions { margin: 20px 0 12px; }
+  .pitch .btn { flex: 1; padding-inline: 10px; font-size: 16px; white-space: nowrap; }
+  .preview { padding: 16px; }
+  .how { padding-block: 28px; }
+  .how ol { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .card.hero { padding: 0; }
   .hero > .now { padding: 20px 16px; }
   .hero > .growth { padding: 16px; }
   .rings-art { width: 220px; right: -90px; bottom: -120px; }
-  .welcome h2 { font-size: 26px; }
-  .welcome .btn { width: 100%; }
   header.wrap { flex-wrap: wrap; }
   #user-email { max-width: 38vw; }
   .wrap { padding-inline: 16px; }
@@ -198,18 +233,38 @@ a.btn { display: inline-block; text-decoration: none; }
   </div>
 </header>
 
-<div class="wrap" id="welcome" hidden>
-  <section class="card welcome" aria-labelledby="welcome-title">
-    <svg class="mark" viewBox="0 0 200 200" fill="none" stroke-width="7" aria-hidden="true"><circle cx="100" cy="100" r="94" stroke="#1f7a4a"/><circle cx="98" cy="103" r="72" stroke="#4a3aa7"/><circle cx="96" cy="106" r="50" stroke="#eda100"/><circle cx="95" cy="108" r="28" stroke="#1f7a4a"/></svg>
-    <p class="status" id="welcome-notice" role="status" style="margin:0 0 12px" hidden></p>
-    <h2 id="welcome-title">See your household’s wealth, year by year</h2>
-    <p>Add up your savings, 401(k), 529, home and loans in one place, and see how the total changes each year. No bank logins.</p>
-    <div class="actions">
-      <button class="btn" id="try-demo" type="button">Try the demo</button>
-      <button class="btn alt" id="welcome-create" type="button">Create an account</button>
-      <button class="link" id="welcome-sign-in" type="button">Sign in</button>
+<div id="welcome" hidden>
+  <section class="landing" aria-labelledby="welcome-title">
+    <svg class="landing-rings" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width="3" aria-hidden="true"><circle cx="100" cy="100" r="97"/><circle cx="98" cy="102" r="80"/><circle cx="96" cy="103" r="63"/><circle cx="95" cy="104" r="47"/><circle cx="94" cy="105" r="32"/><circle cx="93" cy="106" r="17"/></svg>
+    <div class="wrap pitch">
+      <div>
+        <p class="status notice" id="welcome-notice" role="status" hidden></p>
+        <h2 id="welcome-title">See everything you own and owe, year by year</h2>
+        <p class="lead">Put your savings, 401(k), 529, home and loans in one place, and watch how the total changes. No bank logins.</p>
+        <div class="actions">
+          <button class="btn light" id="welcome-create" type="button">Get started free</button>
+          <button class="btn outline" id="try-demo" type="button">Try the demo</button>
+        </div>
+        <p class="small">The demo opens straight away with made-up accounts. No sign-up needed.</p>
+      </div>
+      <figure class="preview">
+        <figcaption><span>Total net worth</span><span class="pill">Example, made-up numbers</span></figcaption>
+        <div class="big" id="preview-net"></div>
+        <div class="change" id="preview-change"></div>
+        <p class="muted">Change in balances, including money added</p>
+        <div id="preview-chart"></div>
+        <div class="legend" aria-hidden="true"><span><i class="line" style="--c:var(--text)"></i>Net worth</span><span><i style="--c:var(--liquid)"></i>Liquid</span><span><i style="--c:var(--retirement)"></i>Retirement</span><span><i style="--c:var(--other)"></i>Other</span><span><i style="--c:var(--owed)"></i>Owed</span></div>
+      </figure>
     </div>
-    <p class="muted">The demo uses made-up accounts and needs no login. With an account, your entries are saved so you can open them on another device. Please use sample numbers only. <a href="privacy.html">Privacy</a></p>
+  </section>
+  <section class="wrap how" aria-labelledby="how-title">
+    <h2 id="how-title">Set up in three steps</h2>
+    <ol>
+      <li><h3>Pick your accounts</h3><p>Checking, savings, 401(k), HSA, 529, brokerage, home, credit cards and loans.</p></li>
+      <li><h3>Add your balances</h3><p>Say them, type them, or import an Excel or CSV file. Add up to 5 past years if you like.</p></li>
+      <li><h3>See what changed</h3><p>Your net worth, what you own and what you owe, for each year.</p></li>
+    </ol>
+    <p class="muted">WealthRings is a learning project, not financial advice. Please use sample numbers only. <a href="privacy.html">Privacy</a></p>
   </section>
 </div>
 
@@ -1544,20 +1599,50 @@ const demoChosen = {
   set(on) { try { if (on) sessionStorage.setItem(DEMO_FLAG, 'yes'); else sessionStorage.removeItem(DEMO_FLAG); } catch { /* Storage is blocked. */ } },
 };
 
+// The picture on the landing page, drawn from the demo's own accounts so that the two always match.
+function drawPreview() {
+  const accounts = sampleAccounts(), now = totals(THIS_YEAR, accounts);
+  $('preview-net').textContent = money(now.end);
+  $('preview-change').textContent = `${signed(now.change)} (${percent(now)}) in ${THIS_YEAR}`;
+  const points = [5, 4, 3, 2, 1, 0].map((back) => {
+    const year = THIS_YEAR - back;
+    const part = (key) => sum(accounts.filter((a) => (key === 'owed' ? isDebt(a) : groupOf(a) === key)), year).end;
+    return { year, net: totals(year, accounts).end, parts: CHART_GROUPS.map(([key, , color]) => ({ key, color, n: part(key) })) };
+  });
+  const width = $('preview-chart').clientWidth, height = 210, top = 8, bottom = 24;
+  const high = Math.max(...points.map((p) => p.parts.reduce((t, x) => t + (x.key === 'owed' ? 0 : x.n), 0)));
+  const low = Math.max(...points.map((p) => p.parts.at(-1).n));
+  const scale = (height - top - bottom) / (high + low), y = (n) => top + (high - n) * scale;
+  const slot = width / points.length, bar = Math.min(48, slot * 0.62), x = (i) => slot * (i + 0.5);
+  const bars = points.map((p, i) => {
+    let base = 0;
+    return p.parts.map(({ key, color, n }) => {
+      const from = key === 'owed' ? 0 : base + n;
+      if (key !== 'owed') base += n;
+      return `<rect x="${x(i) - bar / 2}" y="${y(from) + (key === 'owed' ? 2 : 0)}" width="${bar}" height="${Math.max(1, n * scale - 2)}" fill="${color}"/>`;
+    }).join('') + `<text x="${x(i)}" y="${height - 4}" text-anchor="middle" font-size="13" fill="#5a665e">${p.year}</text>`;
+  }).join('');
+  const line = points.map((p, i) => `${x(i)},${y(p.net)}`).join(' ');
+  const dots = points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.net)}" r="5" fill="#17231c" stroke="#fff" stroke-width="2"/>`).join('');
+  $('preview-chart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" height="${height}" role="img" aria-label="Example chart: net worth goes from ${money(points[0].net)} at the end of ${points[0].year} to ${money(now.end)} in ${THIS_YEAR}.">${bars}<polyline points="${line}" fill="none" stroke="#17231c" stroke-width="2"/>${dots}</svg>`;
+}
+addEventListener('resize', () => { if (!$('welcome').hidden) drawPreview(); });
+
 function show(view) {
   $('welcome').hidden = view !== 'welcome';
+  document.body.classList.toggle('on-landing', view === 'welcome');
   $('loading').hidden = view !== 'loading';
   $('setup').hidden = view !== 'setup';
   document.querySelector('main').hidden = document.querySelector('footer').hidden = view !== 'app';
   $('sample-pill').hidden = view !== 'app' || !state.sample;
-  const inside = view === 'app' || view === 'setup';
-  $('sign-in').hidden = !cloud || Boolean(user) || !inside;
+  $('sign-in').hidden = !cloud || Boolean(user) || view === 'loading';
   $('sign-out').hidden = $('user-email').hidden = !user || view === 'welcome';
   $('delete-account').hidden = !user;
   $('reset').hidden = Boolean(user); // It would replace a signed-in person's own balances.
   $('user-email').textContent = user?.email ?? '';
   $('where-saved').textContent = user ? 'Your entries are saved to your WealthRings account, stored with Supabase.' : 'Your entries stay in this browser.';
   if (view === 'app') render();
+  if (view === 'welcome') drawPreview();
 }
 
 // Saves run one at a time, and each sends the newest state.
@@ -1727,7 +1812,6 @@ $('auth-switch').addEventListener('click', () => openAuth(authMode === 'create' 
 $('auth-cancel').addEventListener('click', () => $('auth').close());
 $('auth').addEventListener('close', () => { $('auth-password').value = ''; });
 $('sign-in').addEventListener('click', () => openAuth('signin'));
-$('welcome-sign-in').addEventListener('click', () => openAuth('signin'));
 $('welcome-create').addEventListener('click', () => openAuth('create'));
 $('try-demo').addEventListener('click', () => { demoChosen.set(true); show('app'); scrollTo(0, 0); });
 $('sign-out').addEventListener('click', (e) => signOut(e.target));
