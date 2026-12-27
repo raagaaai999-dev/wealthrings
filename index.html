@@ -156,6 +156,11 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .another { display: block; }
 .say { background: #eaf3ed; border: 2px solid var(--brand); border-radius: 14px; padding: 18px; margin-top: 18px; }
 .say h3 { font-size: 19px; color: var(--brand); padding: 0; }
+.mic { display: inline-flex; align-items: center; gap: 8px; }
+.mic svg { width: 18px; height: 18px; flex: none; }
+.mic.on { background: var(--error); border-color: var(--error); color: #fff; }
+.level { height: 8px; border-radius: 4px; background: #cfdcd3; overflow: hidden; margin-top: 12px; }
+.level i { display: block; height: 100%; width: 0; background: var(--brand); }
 .which { margin-top: 12px; }
 .x { background: none; border: 0; border-radius: 9px; width: 44px; height: 44px; font-size: 22px; line-height: 1; color: var(--muted); }
 a.btn { display: inline-block; text-decoration: none; }
@@ -344,11 +349,13 @@ a.btn { display: inline-block; text-decoration: none; }
         <p>List your accounts in a sentence or two, with the bank if you have more than one of a kind. We fill in the rows, and you check them.</p>
         <textarea id="say-text" rows="4" maxlength="1000" aria-label="Describe your balances" placeholder="I have $8,200 in checking at Chase, my 401(k) went from $98,000 to $118,000, and I owe $2,000 on my credit card"></textarea>
         <div class="actions">
-          <button class="btn" id="say-go" type="button">Fill in the list for me</button>
+          <button class="btn mic" id="say-mic" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Record</span></button>
+          <button class="btn alt" id="say-go" type="button">Fill in the list for me</button>
         </div>
+        <div class="level" id="say-level" aria-hidden="true" hidden><i></i></div>
         <p class="status" id="say-status" role="status"></p>
         <div id="say-which"></div>
-        <p class="hint">Your words and account names go to Google Gemini. <a href="privacy.html" target="_blank">Privacy</a></p>
+        <p class="hint">Your words, recordings and account names go to Google Gemini. WealthRings doesn’t keep the recording. <a href="privacy.html" target="_blank">Privacy</a></p>
       </div>
       <label id="fill-year-box" class="muted" style="display:inline-block;margin-top:14px">Year <select class="year" id="fill-year"></select></label>
       <div class="rows" id="rows"></div>
@@ -987,6 +994,7 @@ function openUpdateAll() {
   drawSetup();
 }
 function closeSetup() {
+  recording?.close();
   draft = null;
   show('app');
   scrollTo(0, 0);
@@ -1001,6 +1009,7 @@ function drawSetup() {
   $('pick-form').hidden = !pick;
   $('fill-form').hidden = pick || !typing;
   $('pick-error').textContent = $('fill-error').textContent = '';
+  recording?.close();
   if (!typing) return drawImport();
   if (draft.first && !pick) draft.year = draft.years[draft.step - 2];
   const y = draft.year, past = draft.first && y !== THIS_YEAR, next = draft.first ? draft.years[draft.step - 1] : undefined;
@@ -1378,18 +1387,88 @@ function showStatus(node, msg, error) {
   node.className = 'status' + (error ? ' error' : '');
   node.textContent = msg;
 }
-async function askAi(text, accounts, year) {
+
+/* ---------- Recording ---------- */
+// The recording is plain sound turned into a WAV file here, which every browser can make and Gemini can read.
+const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && window.AudioWorkletNode);
+const RECORD_SECONDS = 60, WAV_RATE = 16000;
+const TAP_CODE = "registerProcessor('tap', class extends AudioWorkletProcessor { process([input]) { if (input[0]) this.port.postMessage(input[0].slice()); return true; } });";
+let recording = null;
+// Call this straight from the button press, because iPhones start sound only then.
+async function startRecording(onLevel, onEnd) {
+  const context = new (window.AudioContext ?? window.webkitAudioContext)();
+  const mine = { chunks: [], peak: 0, stopped: false, stream: null };
+  recording = mine;
+  mine.close = () => {
+    mine.stopped = true;
+    clearTimeout(mine.timer);
+    mine.stream?.getTracks().forEach((t) => t.stop());
+    if (context.state !== 'closed') context.close();
+    if (recording === mine) recording = null;
+  };
+  try {
+    context.resume();
+    mine.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (mine.stopped) { mine.stream.getTracks().forEach((t) => t.stop()); return null; }
+    const code = window.URL.createObjectURL(new Blob([TAP_CODE], { type: 'text/javascript' }));
+    try { await context.audioWorklet.addModule(code); } finally { window.URL.revokeObjectURL(code); }
+    await context.resume();
+    if (mine.stopped) return null;
+  } catch (err) { mine.close(); throw err; }
+  mine.rate = context.sampleRate;
+  const tap = new AudioWorkletNode(context, 'tap', { numberOfOutputs: 1 });
+  tap.port.onmessage = ({ data }) => {
+    if (mine.stopped) return;
+    mine.chunks.push(data);
+    const loud = data.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+    mine.peak = Math.max(mine.peak, loud);
+    onLevel(loud);
+  };
+  context.createMediaStreamSource(mine.stream).connect(tap).connect(context.destination);
+  mine.stream.getAudioTracks()[0].addEventListener('ended', () => { if (!mine.stopped) onEnd(); });
+  mine.timer = setTimeout(onEnd, RECORD_SECONDS * 1000);
+  return mine;
+}
+// Shrinks the sound to 16,000 samples a second, averaging the ones in between, and adds a WAV header.
+function toWav({ chunks, rate }) {
+  const all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  for (const c of chunks) { all.set(c, at); at += c.length; }
+  const step = Math.max(1, rate / WAV_RATE), count = Math.min(Math.floor(all.length / step), WAV_RATE * RECORD_SECONDS);
+  const view = new DataView(new ArrayBuffer(44 + count * 2));
+  const text = (offset, t) => [...t].forEach((ch, i) => view.setUint8(offset + i, ch.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, 36 + count * 2, true); text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  const outRate = Math.round(rate / step);
+  view.setUint32(24, outRate, true); view.setUint32(28, outRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, 'data'); view.setUint32(40, count * 2, true);
+  for (let i = 0; i < count; i++) {
+    const from = Math.floor(i * step), to = Math.max(from + 1, Math.floor((i + 1) * step));
+    let total = 0;
+    for (let k = from; k < to; k++) total += all[k];
+    view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, total / (to - from))) * 32767, true);
+  }
+  return new Blob([view], { type: 'audio/wav' });
+}
+const toBase64 = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.split(',')[1]);
+  reader.onerror = () => reject(new Error('That recording could not be read.'));
+  reader.readAsDataURL(blob);
+});
+// "what" is { text } or { audio }.
+async function askAi(what, accounts, year) {
   let res;
   try {
     res = await fetch('/api/parse', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, year: THIS_YEAR, defaultYear: year, accounts: accounts.map(({ name, bank, type }) => ({ name, bank: bank || undefined, type })) }),
+      body: JSON.stringify({ ...what, year: THIS_YEAR, defaultYear: year, accounts: accounts.map(({ name, bank, type }) => ({ name, bank: bank || undefined, type })) }),
     });
   } catch { throw new Error('The AI could not be reached.'); }
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || 'The AI is not available right now.');
-  return (out.updates ?? []).filter((u) => TYPES[u.type]);
+  return { heard: out.heard ?? '', unsure: out.unsure ?? [], updates: (out.updates ?? []).filter((u) => TYPES[u.type]) };
 }
 const same = (a, b) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 // Finds the row an update belongs to: a row, 'new', or a list of rows when it isn't clear which one is meant.
@@ -1464,7 +1543,7 @@ $('say-go').addEventListener('click', async () => {
   $('say-go').disabled = true;
   showStatus(status, 'Filling in your list…');
   try {
-    const updates = await askAi(text, draft.rows, draft.year);
+    const { updates } = await askAi({ text }, draft.rows, draft.year);
     if (draft !== mine) return;
     if (!updates.length) return showStatus(status, 'I couldn’t find a balance in that. Try “I have $5,000 in savings and I owe $900 on my credit card”.', true);
     fillFrom(updates);
@@ -1476,6 +1555,57 @@ $('say-go').addEventListener('click', async () => {
   }
 });
 // The quick update opens the same list, with the changed rows filled in and highlighted.
+$('say-mic').hidden = !canRecord;
+$('say-mic').addEventListener('click', async () => {
+  const button = $('say-mic'), label = button.querySelector('span'), level = $('say-level'), status = $('say-status'), mine = draft;
+  if (recording) return recording.finish?.();
+  let started = 0;
+  const showMic = (on) => {
+    button.classList.toggle('on', on);
+    label.textContent = on ? 'Stop and fill in the list' : 'Record';
+    level.hidden = !on;
+    level.firstElementChild.style.width = '0';
+    $('say-go').disabled = on;
+  };
+  const finish = async () => {
+    const take = recording;
+    if (!take || !take.rate) return;
+    take.close();
+    showMic(false);
+    // Silence isn't sent, because the AI might imagine words in it.
+    if (take.peak < 0.02) return showStatus(status, 'I couldn’t hear anything in that recording. Check that your microphone is on and try again, or type instead.', true);
+    button.disabled = $('say-go').disabled = true;
+    showStatus(status, 'Listening to your recording…');
+    try {
+      const { heard, unsure, updates } = await askAi({ audio: await toBase64(toWav(take)) }, draft.rows, draft.year);
+      if (draft !== mine) return;
+      const said = heard ? `I heard: “${heard}”` : '';
+      const missing = unsure.length ? `I wasn’t sure about: ${unsure.join('; ')}. Please type ${unsure.length === 1 ? 'that' : 'those'} in.` : '';
+      if (!updates.length) return showStatus(status, [said, missing || (heard ? 'I couldn’t find a balance in that.' : 'I couldn’t make out any words. Please try again, or type instead.')].filter(Boolean).join(' '), true);
+      fillFrom(updates);
+      showStatus(status, [said, missing, status.textContent].filter(Boolean).join(' '));
+      status.scrollIntoView({ block: 'center' });
+    } catch (err) {
+      if (draft === mine) showStatus(status, `${err.message} You can type the balances instead.`, true);
+    } finally { button.disabled = $('say-go').disabled = false; }
+  };
+  showStatus(status, 'Allow the microphone if your browser asks.');
+  button.disabled = true;
+  try {
+    const take = await startRecording((loud) => {
+      if (Date.now() - started > 90) { started = Date.now(); level.firstElementChild.style.width = `${Math.min(100, Math.round(loud * 250))}%`; }
+    }, finish);
+    if (!take) return showMic(false);
+    const close = take.close;
+    take.close = () => { close(); showMic(false); };
+    take.finish = finish;
+    showMic(true);
+    showStatus(status, 'Recording. The green bar moves when I can hear you. Say each account, its balance at the start of the year, and its balance now.');
+  } catch (err) {
+    showMic(false);
+    showStatus(status, err.name === 'NotAllowedError' ? 'The microphone is blocked for this site. Allow it in your browser, or type instead.' : 'Recording isn’t working in this browser right now. You can type instead.', true);
+  } finally { button.disabled = false; }
+});
 $('ai-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = $('ai-text').value.trim(), status = $('ai-status');
@@ -1483,7 +1613,7 @@ $('ai-form').addEventListener('submit', async (e) => {
   $('ai-go').disabled = true;
   showStatus(status, 'Reading your update…');
   try {
-    const updates = await askAi(text, state.accounts, THIS_YEAR);
+    const { updates } = await askAi({ text }, state.accounts, THIS_YEAR);
     if (!updates.length) return showStatus(status, 'I couldn’t find a balance in that. Try something like “My savings went from $5,000 to $8,000 this year”.', true);
     if (document.querySelector('main').hidden || $('dialog').open) return showStatus(status, '');
     openUpdateAll();
