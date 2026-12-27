@@ -9,7 +9,7 @@ Live app: https://wealthrings.vercel.app/
 - **Core:** enter a starting and ending balance for each account and year, then see total net worth, the yearly change, and a balance sheet of assets (liquid, retirement, other) and liabilities (credit cards, loans).
 - **Guided setup:** tick the accounts you have, choose how many past years to add, and fill in the balances on one list. "Update all balances" opens the same list later. Accounts can carry a bank name, so two checking accounts stay apart.
 - **Import a file:** new users can also load balances from an Excel (.xlsx) or CSV file, with one row per account and one column per year. The setup screen has a template, and shows what was read before anything is saved.
-- **Say it or type it:** say "I have $8,200 in checking at Chase, and my 401(k) went from $98,000 to $118,000" and AI fills in the rows. You check them before saving. Speaking needs a browser with speech recognition, and typing always works.
+- **Say it or type it:** say "I have $8,200 in checking at Chase, and my 401(k) went from $98,000 to $118,000" and AI fills in the rows. You check them before saving. Speaking needs a browser with speech recognition. On iPhone and iPad, it uses the keyboard's own microphone. Typing always works.
 - **Income vs expenses:** upload a CSV of transactions and see monthly totals.
 - **Optional login:** try the demo with no login, or create an account to save entries and open them on another device.
 

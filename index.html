@@ -1384,23 +1384,65 @@ $('review-form').addEventListener('submit', (e) => {
 const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 let listening = null;
 function stopListening() { listening?.abort(); }
+// Stops the microphone and waits for the last words to arrive.
+function finishListening() {
+  const heard = listening;
+  if (!heard) return null;
+  return new Promise((resolve) => {
+    heard.addEventListener('end', resolve, { once: true });
+    setTimeout(resolve, 2000);
+    heard.stop();
+  });
+}
+// The browser's speech feature isn't dependable on iPhone and iPad: it can repeat words, or go deaf after the first use.
+// The microphone on Apple's own keyboard types into the same box, so Speak leads there instead.
+const isApplePhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function showStatus(node, msg, error) {
   node.className = 'status' + (error ? ' error' : '');
   node.textContent = msg;
 }
 // The browser turns speech into text, which lands in the text box for the person to check first.
+// On Android, live results repeat everything said so far ("my", "my Chase", "my Chase checking"), so there we wait for the finished phrase.
+const isAndroid = /android/i.test(navigator.userAgent);
+// Joins what the browser heard. A phrase that repeats or continues the one before it replaces it.
+function joinSpeech(phrases) {
+  const wordsOf = (t) => t.toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
+  const kept = [];
+  for (const phrase of phrases.map((t) => t.trim()).filter(Boolean)) {
+    const now = wordsOf(phrase), last = wordsOf(kept.at(-1) ?? '');
+    const same = last.findIndex((w, i) => w !== now[i]);
+    // The newest words are often corrected, such as "has 8 thousand" to "has $8,000".
+    const continues = last.length && (same < 0 || (same >= last.length - 2 && now[same]?.startsWith(last[same])));
+    if (continues) kept[kept.length - 1] = phrase; else if (!last.length || !now.every((w, i) => w === last[i])) kept.push(phrase);
+  }
+  return kept.join(' ');
+}
 function addMic(button, box, status) {
+  if (isApplePhone) {
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      box.focus();
+      showStatus(status, 'Tap the microphone on your keyboard and say your balances. Tap it again when you’re done, then check the words. No microphone there? Turn on Dictation in Settings, under General, then Keyboard.');
+    });
+    return;
+  }
   if (!Speech) return;
   button.hidden = false;
   const label = button.querySelector('span');
+  const listeningText = `Listening… ${isAndroid ? 'Your words appear when you pause. ' : ''}Press Stop when you’re done.`;
   button.addEventListener('click', () => {
     if (listening) return listening.stop();
     const heard = new Speech(), before = box.value.trim();
-    let problem = '';
-    Object.assign(heard, { lang: 'en-US', continuous: true, interimResults: true });
+    let problem = '', words = '';
+    Object.assign(heard, { lang: 'en-US', continuous: true, interimResults: !isAndroid });
+    // Some browsers open the microphone but send no sound, and give no error.
+    const quiet = setTimeout(() => showStatus(status, 'Listening, but I can’t hear any words yet. You can also press Stop, tap the box, and use the microphone on your keyboard.'), 8000);
     heard.addEventListener('result', (e) => {
-      const words = [...e.results].map((x) => x[0].transcript.trim()).join(' ');
+      if (listening !== heard) return;
+      clearTimeout(quiet);
+      words = joinSpeech([...e.results].map((x) => x[0].transcript));
       box.value = `${before} ${words}`.trim().slice(0, box.maxLength);
+      showStatus(status, listeningText);
     });
     heard.addEventListener('error', (e) => {
       if (e.error === 'aborted') return;
@@ -1409,17 +1451,20 @@ function addMic(button, box, status) {
         : 'Speaking isn’t working in this browser right now. You can type instead.';
     });
     heard.addEventListener('end', () => {
+      clearTimeout(quiet);
       listening = null;
       button.classList.remove('on');
       label.textContent = 'Speak';
       if (problem) showStatus(status, problem, true);
-      else if (status.textContent.startsWith('Listening')) showStatus(status, box.value.trim() ? 'Check the words above, then continue.' : '');
+      else if (status.textContent.startsWith('Listening')) {
+        showStatus(status, words ? 'Check the words above and fix any that are wrong. Press Speak to add more.' : 'I didn’t hear anything. Press Speak to try again, or tap the box and use the microphone on your keyboard.', !words);
+      }
     });
-    try { heard.start(); } catch { return showStatus(status, 'Speaking isn’t working in this browser right now. You can type instead.', true); }
+    try { heard.start(); } catch { clearTimeout(quiet); return showStatus(status, 'Speaking isn’t working in this browser right now. You can type instead.', true); }
     listening = heard;
     button.classList.add('on');
     label.textContent = 'Stop';
-    showStatus(status, 'Listening… Press Stop when you’re done.');
+    showStatus(status, listeningText);
   });
 }
 async function askAi(text, accounts, year) {
@@ -1506,9 +1551,9 @@ addMic($('say-mic'), $('say-text'), $('say-status'));
 addMic($('ai-mic'), $('ai-text'), $('ai-status'));
 
 $('say-go').addEventListener('click', async () => {
+  await finishListening();
   const text = $('say-text').value.trim(), status = $('say-status'), mine = draft;
   if (!text) { showStatus(status, 'Say or type something first.', true); return $('say-text').focus(); }
-  stopListening();
   $('say-go').disabled = true;
   showStatus(status, 'Filling in your list…');
   try {
@@ -1526,9 +1571,9 @@ $('say-go').addEventListener('click', async () => {
 // The quick update opens the same list, with the changed rows filled in and highlighted.
 $('ai-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  await finishListening();
   const text = $('ai-text').value.trim(), status = $('ai-status');
   if (!text) { showStatus(status, 'Say or type something first.', true); return $('ai-text').focus(); }
-  stopListening();
   $('ai-go').disabled = true;
   showStatus(status, 'Reading your update…');
   try {

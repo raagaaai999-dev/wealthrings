@@ -35,7 +35,7 @@ const SCHEMA = {
 };
 
 export function buildPrompt(text, accounts, year, defaultYear) {
-  return `Extract account balance updates from the user's words. They may cover several accounts, and may come from speech, so allow for small mishearings of account names. Return one update per account and year.
+  return `Extract account balance updates from the user's words. They may cover several accounts, and may come from speech, so allow for small mishearings of account names. Speech can also repeat words or whole phrases. Treat a repeat as said once. Return one update per account and year.
 
 Rules:
 - The current year is ${year}. "This year" means ${year}; "last year" means ${year - 1}. If no year is given, use ${defaultYear}.
