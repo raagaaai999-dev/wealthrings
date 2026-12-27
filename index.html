@@ -14,7 +14,7 @@
 :root {
   color-scheme: light;
   --bg: #f4f6f2; --card: #fff; --line: #e1e6df; --text: #17231c; --muted: #5a665e;
-  --brand: #1b5e3a; --chart: #1f7a4a; --income: #257de0; --expense: #f47230; --error: #a32a2a;
+  --brand: #1b5e3a; --chart: #1f7a4a; --liquid: #1f7a4a; --retirement: #4a3aa7; --other: #eda100; --owed: #87928a; --deep: #123f29; --income: #257de0; --expense: #f47230; --error: #a32a2a;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -34,9 +34,23 @@ main { display: grid; gap: 16px; }
 main > * { min-width: 0; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
 .muted { color: var(--muted); font-size: 14px; }
-.hero { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 28px; align-items: center; }
-.big { font-size: 50px; font-weight: 650; line-height: 1.15; letter-spacing: -.5px; }
-.change { font-weight: 600; margin-bottom: 10px; }
+.hero { display: grid; grid-template-columns: 350px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.now { position: relative; overflow: hidden; background: var(--deep); color: #fff; padding: 28px 26px; display: flex; flex-direction: column; justify-content: center; }
+.now > :not(.rings-art) { position: relative; }
+.now .muted { color: #d3e3d8; }
+.now .link { color: #fff; align-self: flex-start; }
+.now select { background: #fff; color: var(--text); border-color: #fff; }
+.now :focus-visible { outline-color: #fff; }
+.rings-art { position: absolute; width: 300px; right: -130px; bottom: -190px; opacity: .14; }
+.growth { padding: 20px 24px 16px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 10px; font-size: 14px; color: var(--muted); }
+.legend span, .dot { display: inline-flex; align-items: center; gap: 7px; }
+.legend i, .dot::before { content: ""; width: 11px; height: 11px; border-radius: 3px; background: var(--c); flex: none; }
+.legend i.line { height: 3px; width: 18px; }
+.mix { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin: 6px 0 14px; }
+.mix i { background: var(--c); min-width: 3px; }
+.big { font-size: 52px; font-weight: 650; line-height: 1.15; letter-spacing: -.5px; }
+.change { align-self: flex-start; font-weight: 600; margin: 8px 0 12px; padding: 5px 12px; border-radius: 20px; background: rgb(255 255 255 / .16); }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .canvas { position: relative; height: 250px; }
 .btn { background: var(--brand); color: #fff; border: 1px solid var(--brand); border-radius: 9px; padding: 10px 16px; font-weight: 600; font-size: 15px; }
@@ -47,7 +61,8 @@ main > * { min-width: 0; }
 textarea, input, select { width: 100%; border: 1px solid #aeb9b0; border-radius: 9px; padding: 10px 12px; background: #fff; }
 select.year { width: auto; padding: 6px 10px; }
 textarea { display: block; margin-top: 10px; resize: vertical; min-height: 52px; }
-.status { font-size: 14px; margin-top: 10px; min-height: 20px; }
+.status { font-size: 14px; margin-top: 10px; }
+.status:empty { display: none; }
 .status.error, .form-error { color: var(--error); }
 .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .sheet .total { font-size: 28px; font-weight: 650; }
@@ -84,6 +99,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 #user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user .link { flex: none; }
 .welcome { max-width: 620px; margin: 6vh auto 0; padding: 36px; }
+.mark { width: 84px; display: block; margin-bottom: 18px; }
 .welcome h2 { font-size: 32px; line-height: 1.2; margin-bottom: 10px; }
 .welcome .actions { margin: 22px 0 14px; }
 .wide { width: 100%; }
@@ -137,6 +153,10 @@ a.btn { display: inline-block; text-decoration: none; }
 .sum .actions { margin-top: 8px; }
 @media (max-width: 760px) {
   .welcome { padding: 24px 20px; margin-top: 12px; }
+  .card.hero { padding: 0; }
+  .hero > .now { padding: 20px 16px; }
+  .hero > .growth { padding: 16px; }
+  .rings-art { width: 220px; right: -90px; bottom: -120px; }
   .welcome h2 { font-size: 26px; }
   .welcome .btn { width: 100%; }
   header.wrap { flex-wrap: wrap; }
@@ -145,7 +165,6 @@ a.btn { display: inline-block; text-decoration: none; }
   main { gap: 12px; }
   .card { padding: 16px; }
   .hero, .sheet { grid-template-columns: minmax(0, 1fr); }
-  .hero { gap: 14px; }
   .sheet { gap: 12px; }
   .big { font-size: 44px; }
   .canvas { height: 220px; }
@@ -177,6 +196,7 @@ a.btn { display: inline-block; text-decoration: none; }
 
 <div class="wrap" id="welcome" hidden>
   <section class="card welcome" aria-labelledby="welcome-title">
+    <svg class="mark" viewBox="0 0 200 200" fill="none" stroke-width="7" aria-hidden="true"><circle cx="100" cy="100" r="94" stroke="#1f7a4a"/><circle cx="98" cy="103" r="72" stroke="#4a3aa7"/><circle cx="96" cy="106" r="50" stroke="#eda100"/><circle cx="95" cy="108" r="28" stroke="#1f7a4a"/></svg>
     <p class="status" id="welcome-notice" role="status" style="margin:0 0 12px" hidden></p>
     <h2 id="welcome-title">See your household’s wealth, year by year</h2>
     <p>Add up your savings, 401(k), 529, home and loans in one place, and see how the total changes each year. No bank logins.</p>
@@ -301,23 +321,26 @@ a.btn { display: inline-block; text-decoration: none; }
     </div>
   </section>
   <section class="card hero" id="hero" aria-labelledby="nw-title">
-    <div>
+    <div class="now">
+      <svg class="rings-art" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width="5" aria-hidden="true"><circle cx="100" cy="100" r="96"/><circle cx="98" cy="102" r="78"/><circle cx="96" cy="103" r="60"/><circle cx="95" cy="104" r="43"/><circle cx="94" cy="105" r="27"/><circle cx="93" cy="106" r="12"/></svg>
       <div class="head">
         <h2 id="nw-title">Total net worth</h2>
         <select class="year" id="year" aria-label="Year shown"></select>
       </div>
       <div class="big" id="net"></div>
       <div class="change" id="net-change"></div>
-      <p class="muted">What you own minus what you owe, for the accounts entered here. The change includes money you added, not only growth.</p>
+      <p class="muted">This is the change in your balances. It includes money you added, not only growth.</p>
       <p class="muted" id="missing" style="margin-top:8px" hidden></p>
       <button class="link" id="update-stale" type="button" hidden>Update all balances</button>
     </div>
-    <div>
-      <div class="canvas"><canvas id="net-chart" role="img" aria-label="Line chart of net worth at the end of each year. The yearly numbers table below has the same figures."></canvas></div>
+    <div class="growth">
+      <h2>Your balances over time</h2>
+      <div class="legend" aria-hidden="true"><span><i class="line" style="--c:var(--text)"></i>Net worth</span><span><i style="--c:var(--liquid)"></i>Liquid</span><span><i style="--c:var(--retirement)"></i>Retirement</span><span><i style="--c:var(--other)"></i>Other</span><span><i style="--c:var(--owed)"></i>Owed</span></div>
+      <div class="canvas"><canvas id="net-chart" role="img" aria-label="Chart of net worth at the end of each year, with bars for liquid, retirement and other assets and for what you owe. The yearly numbers table below has the same figures."></canvas></div>
       <details class="more">
         <summary>See yearly numbers</summary>
         <div class="scroll"><table>
-          <thead><tr><th>Year</th><th>Start</th><th>End</th><th>Change in balances</th><th>%</th></tr></thead>
+          <thead><tr><th>Year</th><th>Start</th><th>End</th><th>Change in balances</th><th>%</th><th>Liquid</th><th>Retirement</th><th>Other</th><th>Owed</th></tr></thead>
           <tbody id="years"></tbody>
         </table></div>
       </details>
@@ -336,6 +359,7 @@ a.btn { display: inline-block; text-decoration: none; }
       <h2 id="assets-title">Assets: what you own</h2>
       <div class="total" id="assets-total"></div>
       <p class="muted" id="assets-change" style="margin-bottom:10px"></p>
+      <div class="mix" id="mix" aria-hidden="true"></div>
       <div id="assets"></div>
     </section>
     <section class="card" aria-labelledby="liab-title">
@@ -348,7 +372,7 @@ a.btn { display: inline-block; text-decoration: none; }
 
   <section class="card" aria-labelledby="ai-title">
     <h2 id="ai-title">Quick update: tell us what changed</h2>
-    <p class="muted">Type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
+    <p class="muted">Say it or type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
     <form id="ai-form">
       <textarea id="ai-text" rows="2" maxlength="1000" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
       <div class="actions">
@@ -371,7 +395,10 @@ a.btn { display: inline-block; text-decoration: none; }
     </div>
     <div class="canvas" id="cash-box" style="margin-top:12px"><canvas id="cash-chart" role="img" aria-label="Bar chart of monthly income and expenses. The monthly numbers table below has the same figures."></canvas></div>
     <p class="status" id="csv-status" role="status"></p>
-    <p class="muted">Use sample data with the columns date, description and amount. <a href="sample-transactions.csv" download>Download the sample CSV</a>. Leave out transfers between your own accounts, because they would count as income or expenses.</p>
+    <details class="more">
+      <summary>What should the file look like?</summary>
+      <p class="muted" style="margin-top:8px">Use sample data with the columns date, description and amount. <a href="sample-transactions.csv" download>Download the sample CSV</a>. Leave out transfers between your own accounts, because they would count as income or expenses.</p>
+    </details>
     <details class="more" id="cash-more">
       <summary>See monthly numbers</summary>
       <div class="scroll"><table>
@@ -592,10 +619,12 @@ function changeText(t, debt, year) {
 }
 
 /* ---------- Drawing ---------- */
+const CHART_GROUPS = [['liquid', 'Liquid', '#1f7a4a'], ['retirement', 'Retirement', '#4a3aa7'], ['other', 'Other', '#eda100'], ['owed', 'Owed', '#87928a']];
+const groupEnd = (key, year) => sum(state.accounts.filter((a) => (key === 'owed' ? isDebt(a) : groupOf(a) === key)), year).end;
 let netChart, cashChart;
 const openGroups = new Set();
 const axis = { grid: { color: '#e4e8e2' }, border: { display: false }, ticks: { color: '#5a665e', maxTicksLimit: 6, callback: (v) => short(v) } };
-const xAxis = { grid: { display: false }, border: { color: '#cdd5cb' }, ticks: { color: '#5a665e' } };
+const xAxis = { grid: { display: false }, border: { color: '#cdd5cb' }, ticks: { color: '#5a665e', maxRotation: 0 } };
 const tip = (c) => ` ${c.dataset.label}: ${money(c.parsed.y)}`;
 
 function drawCharts(list) {
@@ -604,17 +633,23 @@ function drawCharts(list) {
   Chart.defaults.font.size = 13;
   Chart.defaults.animation = false;
   const points = chartYears(list), labels = points.map(String), data = points.map((y) => totals(y).end);
+  const line = { type: 'line', label: 'Net worth', data, stack: 'net', order: 0, borderColor: '#17231c', borderWidth: 2, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: '#17231c', pointBorderColor: '#fff', pointBorderWidth: 2 };
+  // What is owed hangs below zero, so the net worth line sits at the assets minus the debts.
+  const bars = CHART_GROUPS.map(([key, label, color]) => ({ label, data: points.map((y) => (key === 'owed' ? -1 : 1) * groupEnd(key, y)), stack: 'parts', order: 1, backgroundColor: color, borderColor: '#fff', borderWidth: { top: key === 'owed' ? 0 : 2, bottom: key === 'owed' ? 2 : 0 }, borderSkipped: false, maxBarThickness: 44 }));
   if (!netChart) {
     netChart = new Chart($('net-chart'), {
-      type: 'line',
-      data: { labels, datasets: [{ label: 'Net worth', data, borderColor: '#1f7a4a', backgroundColor: 'rgba(31,122,74,.1)', fill: 'origin', borderWidth: 2, pointRadius: 5, pointHoverRadius: 7, pointBackgroundColor: '#1f7a4a', pointBorderColor: '#fff', pointBorderWidth: 2 }] },
-      options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 8, right: 10 } }, interaction: { mode: 'index', intersect: false }, scales: { y: { ...axis, beginAtZero: true }, x: xAxis }, plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: { title: (i) => `End of ${i[0].label}`, label: tip } } } },
+      type: 'bar',
+      data: { labels, datasets: [line, ...bars] },
+      options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 8, right: 6 } }, interaction: { mode: 'index', intersect: false }, scales: { y: { ...axis, stacked: true, beginAtZero: true, ticks: { ...axis.ticks, includeBounds: false } }, x: { ...xAxis, stacked: true, border: { display: false } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: (i) => `End of ${i[0].label}`, label: (c) => ` ${c.dataset.label}: ${money(c.dataset.label === 'Owed' ? Math.abs(c.parsed.y) : c.parsed.y)}`, labelColor: (c) => { const fill = c.dataset.type === 'line' ? '#17231c' : c.dataset.backgroundColor; return { borderColor: '#fff', backgroundColor: fill }; } } } } },
     });
   } else {
     netChart.data.labels = labels;
-    netChart.data.datasets[0].data = data;
-    netChart.update();
+    netChart.data.datasets.forEach((d, i) => { d.data = [line, ...bars][i].data; });
   }
+  // Leave just enough room below zero for what is owed.
+  const lowest = Math.min(0, ...data, ...bars.at(-1).data);
+  netChart.options.scales.y.min = lowest < 0 ? lowest * 1.15 : undefined;
+  netChart.update();
   const m = state.months.slice(-12);
   const sets = [m.map((x) => x.income), m.map((x) => x.expenses)];
   const names = m.map((x) => monthName(x.month, true));
@@ -652,7 +687,7 @@ function drawSide(target, side, year) {
       openGroups[box.open ? 'add' : 'delete'](key);
       updateToggle();
     });
-    box.append(el('summary', {}, el('span', { textContent: g.label }), el('span', { className: 'num' }, money(t.end), el('small', { textContent: changeText(t, debt, year) }))));
+    box.append(el('summary', {}, el('span', { textContent: g.label, className: debt ? '' : 'dot', style: debt ? '' : `--c:var(--${key})` }), el('span', { className: 'num' }, money(t.end), el('small', { textContent: changeText(t, debt, year) }))));
     for (const a of all) {
       const b = balanceOf(a, year), exact = a.balances[year];
       const detail = !b ? `for ${year}` : b.stale ? `Not updated since ${b.stale}` : b.implied ? `From the start of ${year + 1}`
@@ -693,12 +728,14 @@ function render() {
   $('missing').hidden = !notes.length;
   $('missing').textContent = notes.join(' ');
   $('update-stale').hidden = !notes.length;
-  $('years').replaceChildren(...list.toReversed().map((n) => { const s = totals(n); return tableRow([n, s.noStart ? '–' : money(s.start), money(s.end), s.known ? signed(s.change) : '–', percent(s)]); }));
+  $('years').replaceChildren(...list.toReversed().map((n) => { const s = totals(n); return tableRow([n, s.noStart ? '–' : money(s.start), money(s.end), s.known ? signed(s.change) : '–', percent(s), ...CHART_GROUPS.map(([key]) => money(groupEnd(key, n)))]); }));
   $('sheet-year').textContent = y;
   $('assets-total').textContent = money(t.assets.end);
   $('assets-change').textContent = changeText(t.assets, false, y);
   $('liab-total').textContent = money(t.debts.end);
   $('liab-change').textContent = changeText(t.debts, true, y);
+  $('mix').replaceChildren(...CHART_GROUPS.slice(0, 3).map(([key]) => [key, groupEnd(key, y)]).filter(([, n]) => n > 0).map(([key, n]) => el('i', { style: `--c:var(--${key});flex:${n}` })));
+  $('mix').hidden = !$('mix').children.length;
   drawSide($('assets'), 'asset', y);
   drawSide($('liabilities'), 'liability', y);
   updateToggle();
