@@ -8,6 +8,7 @@ Live app: https://wealthrings.vercel.app/
 
 - **Core:** enter a starting and ending balance for each account and year, then see total net worth, the yearly change, and a balance sheet of assets (liquid, retirement, other) and liabilities (credit cards, loans).
 - **Guided setup:** tick the accounts you have, choose how many past years to add, and fill in the balances on one list. "Update all balances" opens the same list later. Accounts can carry a bank name, so two checking accounts stay apart.
+- **Import a file:** new users can also load balances from an Excel (.xlsx) or CSV file, with one row per account and one column per year. The setup screen has a template, and shows what was read before anything is saved.
 - **Say it or type it:** say "I have $8,200 in checking at Chase, and my 401(k) went from $98,000 to $118,000" and AI fills in the rows. You check them before saving. Speaking needs a browser with speech recognition, and typing always works.
 - **Income vs expenses:** upload a CSV of transactions and see monthly totals.
 - **Optional login:** try the demo with no login, or create an account to save entries and open them on another device.
@@ -48,5 +49,6 @@ The app opens with made-up sample accounts. `sample-transactions.csv` is a made-
 - `supabase/delete-account.sql`: lets a signed-in person delete their own account
 - `privacy.html`: privacy page
 - `vendor/supabase.js`: Supabase browser library 2.121.0 (MIT)
+- `vendor/read-excel-file.js`: Excel reader, read-excel-file 9.3.32 (MIT)
 - `api/parse.js`: the server function that calls Gemini, so the key stays private
 - `sample-transactions.csv`: demo transactions
