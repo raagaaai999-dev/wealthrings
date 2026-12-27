@@ -1420,9 +1420,13 @@ function joinSpeech(phrases) {
 function addMic(button, box, status) {
   if (isApplePhone) {
     button.hidden = false;
+    // Above the box, because the open keyboard covers what is below it.
+    const hint = el('p', { className: 'status' });
+    hint.setAttribute('role', 'status');
+    box.before(hint);
     button.addEventListener('click', () => {
       box.focus();
-      showStatus(status, 'Tap the microphone on your keyboard and say your balances. Tap it again when you’re done, then check the words. No microphone there? Turn on Dictation in Settings, under General, then Keyboard.');
+      showStatus(hint, 'Tap the microphone on your keyboard, say your balances, then check the words. No microphone there? Turn on Dictation in Settings, under General, then Keyboard.');
     });
     return;
   }
