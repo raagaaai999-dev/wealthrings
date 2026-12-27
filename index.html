@@ -198,6 +198,15 @@ a.btn { display: inline-block; text-decoration: none; }
 .sum { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line); margin-top: 20px; padding: 14px 0 4px; }
 .sum strong { font-size: 24px; }
 .sum .actions { margin-top: 8px; }
+/* The demo tour. Only its card can be used while it runs, so the page behind it is inert. */
+.tour { position: fixed; z-index: 5; right: 24px; bottom: 24px; width: 350px; background: var(--deep); color: #fff; border-radius: 16px; padding: 14px 16px; box-shadow: 0 10px 40px rgb(0 0 0 / .4); }
+.tour .muted { color: #d3e3d8; font-size: 13px; }
+#tour-say { font-weight: 600; margin: 2px 0 10px; }
+.tour .head { flex-wrap: wrap; gap: 4px 10px; }
+.tour .btn { padding: 9px 16px; }
+.tour .link { color: #fff; font-weight: 400; min-height: 44px; }
+.tour :focus-visible { outline-color: #f0b429; }
+.lit { outline: 4px solid #f0b429 !important; outline-offset: 3px; }
 @media (max-width: 1040px) {
   .pitch { gap: 32px; }
   .pitch h2 { font-size: 38px; }
@@ -245,7 +254,14 @@ a.btn { display: inline-block; text-decoration: none; }
   .row { grid-template-columns: 1fr 1fr; align-items: end; padding: 12px 48px 12px 0; border-top: 1px solid #edf0eb; position: relative; }
   .row label > span { position: static; width: auto; height: auto; clip-path: none; font-size: 13px; color: var(--muted); display: block; margin-bottom: 3px; }
   .row .x { position: absolute; right: 0; top: 34px; }
+  .tour { left: 12px; right: 12px; bottom: 12px; width: auto; }
+  .tour.top { top: 12px; bottom: auto; }
+  .touring { padding-bottom: 160px; }
+  .touring #auth { margin-top: 12px; }
 }
+/* iPhones only report taps on the page itself if it looks clickable. Without the second rule, the whole page would flash. */
+@media (hover: none) { .touring, .touring #auth { cursor: pointer; } }
+.touring { -webkit-tap-highlight-color: transparent; }
 </style>
 </head>
 <body>
@@ -273,7 +289,7 @@ a.btn { display: inline-block; text-decoration: none; }
           <button class="btn light" id="welcome-create" type="button">Get started free</button>
           <button class="btn outline" id="try-demo" type="button">Try the demo</button>
         </div>
-        <p class="small">The demo opens straight away with made-up accounts. No sign-up needed.</p>
+        <p class="small">A quick tour with made-up accounts. No sign-up needed.</p>
       </div>
       <figure class="preview">
         <figcaption><span>Total net worth</span><span class="pill">Example, made-up numbers</span></figcaption>
@@ -550,6 +566,14 @@ a.btn { display: inline-block; text-decoration: none; }
     <button class="btn danger" id="wipe-go" type="button">Clear all</button>
   </div>
 </dialog>
+<section class="tour" id="tour" aria-label="Demo tour" hidden>
+  <p class="muted" id="tour-count"></p>
+  <p id="tour-say"></p>
+  <div class="head">
+    <button class="btn light" id="tour-next" type="button" aria-describedby="tour-count tour-say"></button>
+    <button class="link" id="tour-skip" type="button"></button>
+  </div>
+</section>
 <dialog id="auth" aria-labelledby="auth-title">
   <form id="auth-form" novalidate>
     <h2 id="auth-title"></h2>
@@ -1780,6 +1804,7 @@ async function fetchSaved() {
   return data?.data ?? { sample: false, accounts: [], months: [] };
 }
 async function openAccount(nextUser) {
+  if (tour) stopTour(); // Someone signed in from another tab.
   user = nextUser;
   demoChosen.set(false);
   if ($('auth').open) $('auth').close();
@@ -1913,7 +1938,6 @@ $('welcome-create').addEventListener('click', () => openAuth('create'));
 const showNote = (on) => { $('nw-note').hidden = !on; $('nw-info').setAttribute('aria-expanded', on); };
 $('nw-info').addEventListener('click', () => showNote($('nw-note').hidden));
 $('nw-info').addEventListener('keydown', (e) => { if (e.key === 'Escape') showNote(false); });
-$('try-demo').addEventListener('click', () => { demoChosen.set(true); show('app'); scrollTo(0, 0); });
 $('sign-out').addEventListener('click', (e) => signOut(e.target));
 $('loading-sign-out').addEventListener('click', (e) => signOut(e.target));
 $('retry').addEventListener('click', () => openAccount(user));
@@ -1923,6 +1947,146 @@ $('copy-demo').addEventListener('click', () => {
   save();
   closeSetup();
 });
+
+/* ---------- The demo tour ---------- */
+// "Try the demo" walks through the real screens with made-up accounts. Nothing is saved or sent: the page is
+// inert, the AI answer is written here, and the visitor's own demo entries are put back when the tour stops.
+let tour = null;
+const FILE_WAY = 'Way 1: import a file', OWN_WAY = 'Way 2: add accounts yourself';
+const TOUR_SENTENCE = 'My checking went from $7,400 to $8,200, and my credit card went from $2,500 to $2,000';
+const TOUR_AI = [['checking', 'Checking', 7400, 8200], ['creditcard', 'Credit card', 2500, 2000]]
+  .map(([type, name, start, end]) => ({ type, name, year: THIS_YEAR, start, end }));
+// "tap" is the app's own button for the step, which works as well as the one on the card.
+const TOUR = [
+  { say: 'Practice sign-up. No account is made.', next: 'Create account', tap: '#auth-go', lit: '#auth-go', draw() {
+    show('welcome');
+    $('auth').append($('tour'));
+    openAuth('create');
+    // Plain text boxes, so that the browser doesn't fill in or offer to save a real password.
+    $('auth-email').type = $('auth-password').type = 'text';
+    $('auth-email').autocomplete = $('auth-password').autocomplete = 'off';
+    $('auth-email').value = 'sam@example.com';
+    $('auth-password').value = '••••••••••••';
+  } },
+  { say: 'Two ways to start. Here’s a file first.', next: 'Import a file', way: FILE_WAY, tap: '#choose-file', lit: '#choose-file', draw() {
+    closeTourSignUp();
+    openSetup();
+  } },
+  { say: 'We read a sample file. You check it.', next: 'See the other way', way: FILE_WAY, lit: '#found .found:first-child', draw() {
+    const list = [2, 1, 0].map((back) => THIS_YEAR - back);
+    const rows = sampleAccounts().map((a) => [a.name, TYPES[a.type][0], ...list.map((y) => a.balances[y].end)]);
+    Object.assign(draft, readSheets([{ name: 'Sample', rows: [['Your name for it', 'Kind of account', ...list.map((y) => `End of ${y}`)], ...rows] }]), { step: 'review' });
+    drawSetup();
+  } },
+  { say: 'Sample file set aside. Now add your own.', next: 'Add my accounts', way: OWN_WAY, tap: '#choose-type', lit: '#choose-type', draw: openSetup },
+  { say: 'Tick what you have. We ticked ten.', next: 'Next', way: OWN_WAY, tap: '#pick-form .actions .btn', lit: '#pick-form .actions .btn', draw() {
+    const types = sampleAccounts().map((a) => a.type);
+    for (const box of $('picks').querySelectorAll('input')) box.checked = types.includes(box.value);
+    draft.step = 1;
+    drawSetup();
+  } },
+  { say: 'Write one sentence. AI fills it in.', next: 'Fill it in for me', way: OWN_WAY, tap: '#say-go', lit: '.say', draw() {
+    draft.rows = sampleAccounts().map((a) => {
+      const row = { ...newRow(a.type), name: a.name }, b = a.balances[THIS_YEAR];
+      if (!TOUR_AI.some((u) => u.type === a.type)) row.cells[THIS_YEAR] = { start: asInput(b.start), end: asInput(b.end) };
+      return row;
+    });
+    draft.step = 2;
+    drawSetup();
+    $('say-text').value = TOUR_SENTENCE;
+  } },
+  { say: 'AI example: check the green rows.', next: 'Save', way: OWN_WAY, tap: '#fill-go', lit: '.row.ai', top: true, draw() {
+    $('say-text').value = '';
+    fillFrom(TOUR_AI);
+    draft.dirty = false; // Leaving the page loses nothing, so the browser needn't ask.
+  } },
+  { say: 'Your net worth, with sample past years.', next: 'Next', lit: '#hero', draw: closeSetup },
+  { say: 'What you own and owe. Tap to update.', next: 'Finish', lit: '#sheet', draw() {
+    openGroups.add('liquid');
+    render();
+    $('sheet-head').scrollIntoView();
+  } },
+  { say: 'That’s it. Look around, or start yours.', next: 'Explore the demo', skip: 'Get started free', draw() {
+    openGroups.clear();
+    render();
+    scrollTo(0, 0);
+  } },
+];
+const tourPage = () => [...document.body.children].filter((node) => !node.matches('script, dialog, #tour')).concat($('auth-form'));
+function dimTour() {
+  for (const node of document.querySelectorAll('.lit')) node.classList.remove('lit');
+}
+function drawTour() {
+  const { say, next, skip, way, lit, top, draw } = TOUR[tour.step], steps = TOUR.length - 1;
+  dimTour();
+  draw();
+  $('tour-count').textContent = tour.step === steps ? 'All done' : `${tour.step + 1} of ${steps}${way ? ` · ${way}` : ''}`;
+  $('tour-say').textContent = say;
+  $('tour-next').textContent = next;
+  $('tour-skip').textContent = skip ?? 'Skip tour';
+  $('tour').classList.toggle('top', Boolean(top));
+  if (lit) for (const node of document.querySelectorAll(lit)) node.classList.add('lit');
+  $('tour-next').focus({ preventScroll: true });
+}
+function startTour() {
+  tour = { step: 0, state, shownYear, open: [...openGroups] };
+  state = freshSample();
+  shownYear = null;
+  openGroups.clear();
+  document.body.classList.add('touring');
+  for (const node of tourPage()) node.inert = true;
+  $('tour').hidden = false;
+  drawTour();
+}
+// Puts the sign-up box back to normal, with nothing left in it.
+function closeTourSignUp() {
+  document.body.append($('tour'));
+  $('auth').close();
+  $('auth-email').type = 'email';
+  $('auth-email').autocomplete = 'email';
+  $('auth-password').type = 'password';
+  $('auth-email').value = $('auth-password').value = '';
+}
+function stopTour() {
+  if (tour.step === 0) closeTourSignUp();
+  dimTour();
+  $('tour').hidden = true;
+  for (const node of tourPage()) node.inert = false;
+  document.body.classList.remove('touring');
+  resetSay();
+  draft = null;
+  ({ state, shownYear } = tour);
+  openGroups.clear();
+  for (const key of tour.open) openGroups.add(key);
+  tour = null;
+}
+function leaveTour() {
+  stopTour();
+  demoChosen.set(true);
+  closeSetup();
+}
+function nextTourStep() {
+  if (tour.step === TOUR.length - 1) return leaveTour();
+  tour.step++;
+  drawTour();
+}
+$('try-demo').addEventListener('click', (e) => { e.stopPropagation(); startTour(); }); // This tap isn't one for the tour itself.
+$('tour-next').addEventListener('click', nextTourStep);
+$('tour-skip').addEventListener('click', () => {
+  if (tour.step < TOUR.length - 1) return leaveTour();
+  stopTour();
+  show('welcome');
+  openAuth('create');
+});
+// The page is inert, so a tap on the app's own button arrives here as a tap on the page behind it.
+document.addEventListener('click', (e) => {
+  const button = tour && !$('tour').contains(e.target) && TOUR[tour.step].tap && document.querySelector(TOUR[tour.step].tap);
+  if (!button) return;
+  const box = button.getBoundingClientRect();
+  if (e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) nextTourStep();
+});
+document.addEventListener('keydown', (e) => { if (tour && e.key === 'Escape') { e.preventDefault(); leaveTour(); } });
+$('auth').addEventListener('cancel', (e) => { if (tour) { e.preventDefault(); leaveTour(); } });
 
 if (!cloud) {
   show('app');

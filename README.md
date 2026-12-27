@@ -10,7 +10,7 @@ Live app: https://wealthrings.vercel.app/
 - **Guided setup:** tick the accounts you have, choose how many past years to add, and fill in the balances on one list. "Update all balances" opens the same list later. Accounts can carry a bank name, so two checking accounts stay apart.
 - **Import a file:** new users can also load balances from an Excel (.xlsx) or CSV file, with one row per account and one column per year. The setup screen has a template, and shows what was read before anything is saved.
 - **Describe it:** type "I have $8,200 in checking at Chase, and my 401(k) went from $98,000 to $118,000" and AI fills in the rows. You check them before saving.
-- **Optional login:** try the demo with no login, or create an account to save entries and open them on another device.
+- **Optional login:** try the demo with no login, starting with a short tour of the screens, or create an account to save entries and open them on another device.
 
 ## Run it
 
