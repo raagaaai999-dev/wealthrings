@@ -471,7 +471,8 @@ a.btn { display: inline-block; text-decoration: none; }
     <p class="status" id="ai-status" role="status"></p>
   </section>
 
-  <section class="card" aria-labelledby="cash-title">
+  <!-- Hidden for now. To bring it back, set SHOW_SPENDING to true in the script. -->
+  <section class="card" id="spending" aria-labelledby="cash-title" hidden>
     <div class="head">
       <div>
         <h2 id="cash-title">Income vs expenses</h2>
@@ -718,6 +719,9 @@ function partsOf(accounts, year) {
   const list = el('ul', {}, ...parts.map(({ key, label, n }) => el('li', {}, el('span', { className: 'dot', style: `--c:var(--${key})` }, label), el('strong', {}, money(key === 'owed' ? -n : n)))));
   return [el('h3', {}, `What makes up ${year}`), ...(owned.length ? [mix] : []), list];
 }
+// Monthly income vs expenses is hidden in this version. Saved monthly totals are kept as they are.
+const SHOW_SPENDING = false;
+$('spending').hidden = !SHOW_SPENDING;
 let netChart, cashChart;
 const openGroups = new Set();
 const axis = { grid: { color: '#e4e8e2' }, border: { display: false }, ticks: { color: '#5a665e', maxTicksLimit: 6, callback: (v) => short(v) } };
@@ -773,6 +777,7 @@ function drawCharts(list) {
   const lowest = Math.min(0, ...data), range = Math.max(0, ...data) - lowest;
   netChart.options.scales.y.suggestedMin = lowest < 0 ? lowest - range * 0.15 : undefined;
   netChart.update();
+  if (!SHOW_SPENDING) return;
   const m = state.months.slice(-12);
   const sets = [m.map((x) => x.income), m.map((x) => x.expenses)];
   const names = m.map((x) => monthName(x.month, true));
@@ -1255,7 +1260,7 @@ function readBalances(raw) {
   const isLabel = (t) => /account|name|type/i.test(t) && !yearColumn(t);
   const at = rows.slice(0, 15).findIndex((r) => r.some((t) => yearColumn(t)) && r.some(isLabel));
   if (at < 0) {
-    if (rows[0]?.some((t) => /^date$/i.test(t)) && rows[0].some((t) => /^amount$/i.test(t))) throw new Error('That looks like a list of transactions. You can upload it later, under “Income vs expenses”.');
+    if (rows[0]?.some((t) => /^date$/i.test(t)) && rows[0].some((t) => /^amount$/i.test(t))) throw new Error('That looks like a list of transactions. Choose a file of balances, with one row per account.');
     throw new Error('I couldn’t find the column names. The first row needs Account, Type and at least one year, such as 2026.');
   }
   const head = rows[at], columns = head.map(yearColumn), notes = [];

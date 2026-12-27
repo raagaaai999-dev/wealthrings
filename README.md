@@ -10,7 +10,6 @@ Live app: https://wealthrings.vercel.app/
 - **Guided setup:** tick the accounts you have, choose how many past years to add, and fill in the balances on one list. "Update all balances" opens the same list later. Accounts can carry a bank name, so two checking accounts stay apart.
 - **Import a file:** new users can also load balances from an Excel (.xlsx) or CSV file, with one row per account and one column per year. The setup screen has a template, and shows what was read before anything is saved.
 - **Describe it:** type "I have $8,200 in checking at Chase, and my 401(k) went from $98,000 to $118,000" and AI fills in the rows. You check them before saving.
-- **Income vs expenses:** upload a CSV of transactions and see monthly totals.
 - **Optional login:** try the demo with no login, or create an account to save entries and open them on another device.
 
 ## Run it
@@ -31,7 +30,7 @@ Password reset is not built yet.
 
 ## Demo data
 
-The app opens with made-up sample accounts. `sample-transactions.csv` is a made-up file for trying the CSV upload. CSV files need the columns `date` (MM/DD/YYYY), `description` and `amount` (positive for income, negative for expenses).
+The app opens with made-up sample accounts. To try importing a file, fill in the template from the setup screen with made-up numbers.
 
 ## Limits
 
@@ -51,4 +50,4 @@ The app opens with made-up sample accounts. `sample-transactions.csv` is a made-
 - `vendor/supabase.js`: Supabase browser library 2.121.0 (MIT)
 - `vendor/read-excel-file.js`: Excel reader, read-excel-file 9.3.32 (MIT)
 - `api/parse.js`: the server function that calls Gemini, so the key stays private
-- `sample-transactions.csv`: demo transactions
+- `sample-transactions.csv`: made-up transactions for the monthly income vs expenses view, which is hidden in this version. Set `SHOW_SPENDING` to `true` in `index.html` to bring it back
