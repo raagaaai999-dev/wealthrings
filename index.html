@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.6.4/chart.umd.min.js" integrity="sha512-pnU17Y0qR5fo5oyWmlxHg/7wlUhRfnsjjuDmPzWm4e4xowQ/dj/soMhdcbaJLOWE068+EDY1wpMwtvU0dPZtdQ==" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
+<script src="vendor/read-excel-file.js"></script>
 <style>
 :root {
   color-scheme: light;
@@ -107,6 +108,19 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .row .hint { grid-column: 1 / -1; margin: 0; }
 .row input[aria-invalid=true] { border-color: var(--error); }
 .x { background: none; border: 0; border-radius: 9px; width: 44px; height: 44px; font-size: 22px; line-height: 1; color: var(--muted); }
+a.btn { display: inline-block; text-decoration: none; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0 8px; }
+.choice { text-align: left; background: #fff; border: 1px solid #b9c6bc; border-radius: 12px; padding: 20px; }
+.choice:hover { border-color: var(--brand); background: #f4f8f5; }
+.choice strong { display: block; font-size: 18px; margin-bottom: 4px; color: var(--brand); }
+.filebox { border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-top: 14px; }
+.filebox .actions { margin-top: 10px; }
+.found { border-top: 1px solid var(--line); padding: 14px 0; }
+.found .top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 44px; gap: 10px; }
+.found dl { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 8px 0 0; }
+.found dt { font-size: 13px; color: var(--muted); }
+.found dd { margin: 0; font-variant-numeric: tabular-nums; }
+.found .bad, .found select[aria-invalid=true] { color: var(--error); border-color: var(--error); }
 .adder { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .adder select { width: auto; flex: 0 1 260px; }
 .sum { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line); margin-top: 20px; padding: 14px 0 4px; }
@@ -128,6 +142,9 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
   .canvas { height: 220px; }
   .setup { padding: 20px 16px; }
   .ticks { grid-template-columns: 1fr 1fr; }
+  .choices { grid-template-columns: 1fr; }
+  .found .top { grid-template-columns: minmax(0, 1fr) 44px; }
+  .found .top select { grid-row: 2; }
   .tick { padding: 8px 10px; }
   .cols { display: none; }
   .row { grid-template-columns: 1fr 1fr; padding: 12px 0; border-top: 1px solid #edf0eb; position: relative; }
@@ -180,6 +197,42 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
     <p class="muted" id="setup-step"></p>
     <h2 id="setup-title" tabindex="-1"></h2>
     <p class="muted" id="setup-note"></p>
+    <div id="choose">
+      <div class="choices">
+        <button class="choice" id="choose-type" type="button"><strong>Type my balances</strong>Tick the accounts you have, then fill in a short list.</button>
+        <button class="choice" id="choose-file" type="button"><strong>Import a file</strong>Use an Excel or CSV file. You check everything before it’s saved.</button>
+      </div>
+      <button class="link" id="setup-demo" type="button">Use the demo accounts instead</button>
+      <button class="link" id="setup-skip" type="button">Skip for now</button>
+    </div>
+    <div id="file-step">
+      <div class="filebox">
+        <h3>Already have a file?</h3>
+        <p class="muted">It needs one row per account and one column per year, such as Account, Type, 2025, 2026.</p>
+        <div class="actions"><button class="btn" id="balance-pick" type="button">Choose an Excel or CSV file</button></div>
+        <input type="file" id="balance-file" accept=".xlsx,.csv,text/csv" aria-label="Balances file" hidden>
+      </div>
+      <div class="filebox">
+        <h3>Starting from scratch?</h3>
+        <p class="muted">Download our template, fill it in with Excel, save it, then choose it above.</p>
+        <div class="actions"><a class="btn alt" id="template" download="wealthrings-balances.csv">Download the template</a></div>
+      </div>
+      <p class="form-error" id="file-error" role="alert"></p>
+      <p class="hint">Your file is read in this browser and isn’t uploaded. Please use sample numbers only, with no account numbers.</p>
+      <div class="actions"><button class="btn alt" id="file-back" type="button">Back</button></div>
+    </div>
+    <form id="review-form" novalidate>
+      <p class="status error" id="review-notes" role="status"></p>
+      <div id="found"></div>
+      <div class="sum">
+        <div>Net worth now <strong id="review-total"></strong></div>
+        <p class="form-error" id="review-error" role="alert"></p>
+        <div class="actions">
+          <button class="btn">Save these balances</button>
+          <button class="btn alt" id="review-back" type="button">Choose a different file</button>
+        </div>
+      </div>
+    </form>
     <form id="pick-form">
       <div id="picks"></div>
       <fieldset>
@@ -195,8 +248,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
       <p class="form-error" id="pick-error" role="alert"></p>
       <div class="actions">
         <button class="btn">Next: fill in balances</button>
-        <button class="link" id="setup-demo" type="button">Use the demo accounts instead</button>
-        <button class="link" id="setup-skip" type="button">Skip for now</button>
+        <button class="btn alt" id="pick-back" type="button">Back</button>
       </div>
     </form>
     <form id="fill-form" novalidate>
@@ -779,7 +831,7 @@ function draftBalances(row) {
 const draftAccounts = () => draft.rows.map(({ id, name, type, ...row }) => ({ id, name: name.trim(), type, balances: draftBalances(row) }));
 
 function openSetup() {
-  draft = { first: true, step: 1, rows: [], year: THIS_YEAR, years: [THIS_YEAR], dirty: false };
+  draft = { first: true, step: 'choose', rows: [], year: THIS_YEAR, years: [THIS_YEAR], dirty: false };
   $('past').querySelector('input').checked = true;
   for (const box of $('picks').querySelectorAll('input')) box.checked = false;
   drawSetup();
@@ -796,9 +848,14 @@ function closeSetup() {
 function drawSetup() {
   const pick = draft.step === 1;
   show('setup');
+  const typing = typeof draft.step === 'number';
+  $('choose').hidden = draft.step !== 'choose';
+  $('file-step').hidden = draft.step !== 'file';
+  $('review-form').hidden = draft.step !== 'review';
   $('pick-form').hidden = !pick;
-  $('fill-form').hidden = pick;
+  $('fill-form').hidden = pick || !typing;
   $('pick-error').textContent = $('fill-error').textContent = '';
+  if (!typing) return drawImport();
   if (draft.first && !pick) draft.year = draft.years[draft.step - 2];
   const y = draft.year, past = draft.first && y !== THIS_YEAR, next = draft.first ? draft.years[draft.step - 1] : undefined;
   $('setup-step').textContent = draft.first ? (pick ? 'Step 1' : `Step ${draft.step} of ${draft.years.length + 1}`) : '';
@@ -817,6 +874,9 @@ function drawSetup() {
     $('fill-year').replaceChildren(...[...list].sort((a, b) => b - a).map((y) => new Option(y === THIS_YEAR ? `${y} (this year)` : y, y, false, y === draft.year)));
     drawRows();
   }
+  toTop();
+}
+function toTop() {
   scrollTo(0, 0);
   $('setup-title').focus({ preventScroll: true });
 }
@@ -940,8 +1000,8 @@ $('fill-form').addEventListener('submit', (e) => {
   saveDraft();
 });
 $('fill-finish').addEventListener('click', () => { if (draftIsReady()) saveDraft(); });
-function saveDraft() {
-  state.accounts = draftAccounts();
+function saveDraft(accounts = draftAccounts()) {
+  state.accounts = accounts;
   shownYear = !draft.first && years().includes(draft.year) ? draft.year : null;
   const kept = save();
   closeSetup();
@@ -951,6 +1011,158 @@ function saveDraft() {
 $('setup-skip').addEventListener('click', closeSetup);
 $('start-setup').addEventListener('click', openSetup);
 for (const id of ['update-all', 'update-stale']) $(id).addEventListener('click', openUpdateAll);
+
+/* ---------- Import balances from Excel or CSV ---------- */
+// The file has one row per account and one column per year, holding the balance at the end of that year.
+const TYPE_WORDS = [
+  [/401/, '401k'], [/\bira\b|roth/, 'ira'], [/403|457|pension|retire/, 'pension'], [/529|college/, '529'], [/\bhsa\b|health/, 'hsa'],
+  [/loan|mortgage|debt/, 'loan'], [/credit|visa|amex|mastercard/, 'creditcard'], [/real estate|property|home|house|condo/, 'realestate'],
+  [/broker|stock|invest/, 'brokerage'], [/saving/, 'savings'], [/check/, 'checking'], [/other asset/, 'otherasset'], [/other liquid|cash/, 'cash'],
+];
+const guessType = (text) => TYPE_WORDS.find(([words]) => words.test(text.toLowerCase()))?.[1] ?? null;
+const cellText = (v) => (v === null || v === undefined ? '' : typeof v === 'number' ? String(round(v)) : v instanceof Date ? String(v.getUTCFullYear()) : String(v).trim());
+// "2025" and "End of 2025" are the end of 2025. "Start of 2026" is the same moment.
+function columnYear(title) {
+  const m = /\b(?:19|20)\d\d\b/.exec(title);
+  const year = m ? Number(m[0]) - (/start|begin|opening/i.test(title) ? 1 : 0) : /\bnow\b|current|today/i.test(title) ? THIS_YEAR : null;
+  return year >= 1989 && year <= THIS_YEAR + 1 ? year : null;
+}
+function readBalances(raw) {
+  const rows = raw.map((r) => r.map(cellText));
+  const isHead = (r) => r.some((t) => columnYear(t) !== null) && r.some((t) => /account|name|type/i.test(t));
+  const at = rows.slice(0, 15).findIndex(isHead);
+  if (at < 0) {
+    if (rows[0]?.some((t) => /^date$/i.test(t)) && rows[0].some((t) => /^amount$/i.test(t))) throw new Error('That looks like a list of transactions. You can upload it later, under “Income vs expenses”.');
+    throw new Error('I couldn’t find the column names. The first row needs Account, Type and at least one year, such as 2026.');
+  }
+  const head = rows[at], columns = head.map(columnYear);
+  const typeAt = head.findIndex((t) => /type|kind|category/i.test(t));
+  let nameAt = head.findIndex((t, i) => i !== typeAt && /account|name/i.test(t));
+  if (nameAt < 0) nameAt = typeAt;
+  const found = [], notes = [];
+  for (const r of rows.slice(at + 1)) {
+    const name = (r[nameAt] ?? '').slice(0, 60);
+    if (/^(sub)?total|^net worth/i.test(name)) { notes.push(`Left out the “${name}” row, because WealthRings adds up the total itself.`); continue; }
+    const type = guessType(typeAt >= 0 ? r[typeAt] ?? '' : '') ?? guessType(name);
+    const values = {};
+    columns.forEach((year, i) => {
+      const text = r[i] ?? '';
+      if (year === null || !text) return;
+      const n = parseMoney(text);
+      if (values[year]?.n === undefined) values[year] = Number.isNaN(n) || n === null ? { bad: text } : { n };
+    });
+    if (!Object.keys(values).length) continue;
+    if (!name) { notes.push('Left out a row that has balances but no account name.'); continue; }
+    found.push({ id: newId(), name, type, values });
+  }
+  if (!found.length) throw new Error('I found the column names, but no balances under them.');
+  if (found.length > 100) throw new Error('That file has more than 100 accounts. Try a shorter one.');
+  return { found, notes };
+}
+// Amounts owed are often negative in a spreadsheet. WealthRings stores them as positive.
+const importedValue = (f, v) => (f.type && debtType(f.type) ? Math.abs(v.n) : v.n);
+function importedAccounts() {
+  return draft.found.filter((f) => f.type).map((f) => {
+    const balances = {};
+    for (const [key, v] of Object.entries(f.values)) {
+      if (v.n === undefined) continue;
+      const before = f.values[Number(key) - 1];
+      balances[key] = { start: before?.n === undefined ? null : importedValue(f, before), end: importedValue(f, v) };
+    }
+    return { id: f.id, name: f.name.trim(), type: f.type, balances };
+  });
+}
+function drawImport() {
+  const text = {
+    choose: ['How do you want to add your accounts?', 'It takes a few minutes. You can change everything later.'],
+    file: ['Import your balances', ''],
+    review: ['Check what we found', 'Nothing is saved yet. Check the names, types and balances.'],
+  }[draft.step];
+  $('setup-step').textContent = '';
+  $('setup-title').textContent = text[0];
+  $('setup-note').textContent = text[1];
+  $('file-error').textContent = $('review-error').textContent = '';
+  if (draft.step === 'review') drawFound();
+  toTop();
+}
+function drawFound() {
+  $('review-notes').hidden = !draft.notes.length;
+  $('review-notes').textContent = draft.notes.join(' ');
+  $('found').replaceChildren(...draft.found.map((f) => {
+    const name = el('input', { value: f.name, maxLength: 60, autocomplete: 'off' });
+    name.setAttribute('aria-label', 'Account name');
+    name.addEventListener('input', () => { f.name = name.value; });
+    const type = el('select', {}, new Option('Choose a type', ''), ...[...$('add-type').children].map((g) => g.cloneNode(true)));
+    type.value = f.type ?? '';
+    type.dataset.at = f.id;
+    type.setAttribute('aria-label', `Type of ${f.name}`);
+    if (!f.type) type.setAttribute('aria-invalid', 'true');
+    type.addEventListener('change', () => { f.type = type.value || null; drawFound(); });
+    const x = el('button', { type: 'button', className: 'x', textContent: '×' });
+    x.setAttribute('aria-label', `Leave out ${f.name}`);
+    x.addEventListener('click', () => { draft.found = draft.found.filter((g) => g !== f); drawFound(); });
+    const list = el('dl');
+    for (const [year, v] of Object.entries(f.values)) {
+      const ok = v.n !== undefined;
+      list.append(el('div', {}, el('dt', { textContent: Number(year) === THIS_YEAR ? 'Now' : `End of ${year}` }), el('dd', { className: ok ? '' : 'bad', textContent: ok ? money(importedValue(f, v)) + (f.type && debtType(f.type) ? ' owed' : '') : `Couldn’t read “${v.bad.slice(0, 20)}”, so it’s left blank` })));
+    }
+    return el('div', { className: 'found' }, el('div', { className: 'top' }, name, type, x), list, ...(HINTS[f.type] ? [el('p', { className: 'hint', textContent: HINTS[f.type] })] : []));
+  }));
+  $('review-total').textContent = money(totals(THIS_YEAR, importedAccounts()).end);
+}
+// Returns the file's tables: one for a CSV file, or one per sheet for Excel.
+async function readFile(file) {
+  if (file.size > 5e6) throw new Error('That file is over 5 MB. Try a smaller one.');
+  if (/\.csv$/i.test(file.name)) return [parseCsv(await file.text())];
+  if (!/\.xlsx$/i.test(file.name)) throw new Error('Choose an Excel (.xlsx) or CSV file. If yours is an older .xls file, open it in Excel and save it as .xlsx first.');
+  try {
+    return (await window.readXlsxFile(file)).map((sheet) => sheet.data);
+  } catch (err) {
+    console.error('Excel read failed', err);
+    throw new Error('That Excel file couldn’t be opened. Try saving it as a CSV file and choosing that.');
+  }
+}
+$('choose-type').addEventListener('click', () => { draft.step = 1; drawSetup(); });
+$('choose-file').addEventListener('click', () => { draft.step = 'file'; drawSetup(); });
+for (const id of ['pick-back', 'file-back']) $(id).addEventListener('click', () => { draft.step = 'choose'; drawSetup(); });
+$('review-back').addEventListener('click', () => { draft.step = 'file'; draft.dirty = false; drawSetup(); });
+$('balance-pick').addEventListener('click', () => $('balance-file').click());
+$('balance-file').addEventListener('change', async () => {
+  const file = $('balance-file').files[0], mine = draft;
+  if (!file) return;
+  $('file-error').textContent = '';
+  try {
+    let result, firstError;
+    for (const table of await readFile(file)) {
+      try { result = readBalances(table); break; } catch (err) { firstError ??= err; }
+    }
+    if (!result) throw firstError ?? new Error('That file is empty.');
+    if (draft !== mine) return;
+    Object.assign(draft, result, { step: 'review', dirty: true });
+    drawSetup();
+  } catch (err) {
+    $('file-error').textContent = err.message;
+  }
+  $('balance-file').value = '';
+});
+$('review-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const fail = (msg) => { $('review-error').textContent = msg; };
+  const untyped = draft.found.find((f) => !f.type);
+  if (!draft.found.length) return fail('There is nothing left to save. Choose a different file.');
+  if (untyped) { fail(`Choose a type for ${untyped.name}.`); return $('found').querySelector(`[data-at="${untyped.id}"]`).focus(); }
+  const names = draft.found.map((f) => f.name.trim().toLowerCase());
+  if (names.includes('')) return fail('Give every account a name.');
+  const twice = names.findIndex((n, i) => names.indexOf(n) !== i);
+  if (twice >= 0) return fail(`Two accounts are called ${draft.found[twice].name.trim()}. Please rename one.`);
+  saveDraft(importedAccounts());
+});
+{
+  // The template lists every kind of account, so people fill in the rows they need. Empty rows are ignored on import.
+  const past = [3, 2, 1].map((n) => `End of ${THIS_YEAR - n}`);
+  const lines = [['Account', 'Type', ...past, `${THIS_YEAR} (balance now)`], ...Object.values(TYPES).map(([label]) => [label, label, '', '', '', ''])];
+  $('template').href = URL.createObjectURL(new Blob([lines.map((l) => l.join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' }));
+}
 
 /* ---------- AI entry ---------- */
 function nextInQueue() {
