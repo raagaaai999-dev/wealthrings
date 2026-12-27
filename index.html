@@ -1055,6 +1055,11 @@ function toTop() {
   scrollTo(0, 0);
   $('setup-title').focus({ preventScroll: true });
 }
+const ANOTHER = {
+  checking: 'checking account', savings: 'savings account', brokerage: 'brokerage account', cash: 'liquid account',
+  '401k': '401(k)', ira: 'IRA', pension: 'retirement account',
+  '529': '529 plan', hsa: 'HSA', realestate: 'property', otherasset: 'asset', creditcard: 'credit card', loan: 'loan',
+};
 function drawRows() {
   const y = draft.year, now = y === THIS_YEAR;
   let side;
@@ -1100,7 +1105,7 @@ function drawRows() {
       if (HINTS[r.type]) box.append(el('p', { className: 'hint', textContent: HINTS[r.type] }));
       $('rows').append(box);
       if (rows[at + 1]?.type !== r.type) {
-        const more = el('button', { type: 'button', className: 'link another', textContent: `+ Another ${TYPES[r.type][0].replace(' (net value)', '').replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}` });
+        const more = el('button', { type: 'button', className: 'link another', textContent: `+ Another ${ANOTHER[r.type]}` });
         more.addEventListener('click', () => addRow(r.type));
         $('rows').append(more);
       }
@@ -1963,6 +1968,13 @@ $('copy-demo').addEventListener('click', () => {
 if (!cloud) {
   show('app');
 } else {
+  // Reload at the top. Otherwise the browser can put the next page back at the old scroll position.
+  const startOver = () => {
+    unsaved = false;
+    history.scrollRestoration = 'manual';
+    scrollTo(0, 0);
+    location.reload();
+  };
   $('loading-text').textContent = 'Opening WealthRings…';
   show('loading');
   const query = new URLSearchParams(location.search);
@@ -1971,10 +1983,10 @@ if (!cloud) {
   cloud.auth.onAuthStateChange((event, session) => {
     setTimeout(() => {
       if (session) {
-        if (user && user.id !== session.user.id) { unsaved = false; return location.reload(); }
+        if (user && user.id !== session.user.id) return startOver();
         if (!user) openAccount(session.user);
       } else if (event === 'SIGNED_OUT') {
-        if (user) { unsaved = false; location.reload(); }
+        if (user) startOver();
       } else if (event === 'INITIAL_SESSION') {
         show(demoChosen.get() ? 'app' : 'welcome');
         try {
