@@ -1272,7 +1272,7 @@ function readBalances(raw) {
   const at = rows.slice(0, 15).findIndex((r) => r.some((t) => yearColumn(t)) && r.some(isLabel));
   if (at < 0) {
     if (rows[0]?.some((t) => /^date$/i.test(t)) && rows[0].some((t) => /^amount$/i.test(t))) throw new Error('That looks like a list of transactions. Choose a file of balances, with one row per account.');
-    throw new Error('I couldn’t find the column names. The first row needs Account, Type and at least one year, such as 2026.');
+    throw new Error('I couldn’t find the column names. The first row needs “Your name for it”, “Kind of account” and at least one year, such as 2026.');
   }
   const head = rows[at], columns = head.map(yearColumn), notes = [];
   const isNumber = (t) => /number|\bnum\b|\bno\b|#|\bid\b/i.test(t);
@@ -1363,7 +1363,7 @@ function importedAccounts() {
 function drawImport() {
   const text = {
     choose: ['Add your accounts', '', ''],
-    file: ['Import your balances', 'Use sample numbers only.', 'The columns can be Account, Bank, Type, 2025 and 2026, for example. Your file is read in this browser and isn’t uploaded. Leave out account numbers. You check everything before it’s saved.'],
+    file: ['Import your balances', 'Use sample numbers only.', 'The columns are your name for the account, the bank, the kind of account, and one for each year. The bank is optional, and you can leave the kind blank if the name makes it clear, such as “Vacation savings”. Your file is read in this browser and isn’t uploaded. Leave out account numbers. You check everything before it’s saved.'],
     review: ['Check what we found', 'Nothing is saved yet.', ''],
   }[draft.step];
   $('setup-step').textContent = '';
@@ -1455,7 +1455,7 @@ $('review-form').addEventListener('submit', (e) => {
 {
   // The template lists every kind of account, so people fill in the rows they need. Empty rows are ignored on import.
   const past = [3, 2, 1].map((n) => `End of ${THIS_YEAR - n}`);
-  const lines = [['Account', 'Bank (optional)', 'Type', ...past, `${THIS_YEAR} (balance now)`], ...Object.values(TYPES).map(([label]) => [label, '', label, '', '', '', ''])];
+  const lines = [['Your name for it', 'Bank (optional)', 'Kind of account', ...past, `${THIS_YEAR} (balance now)`], ...Object.values(TYPES).map(([label]) => [label, '', label, '', '', '', ''])];
   $('template').href = URL.createObjectURL(new Blob([lines.map((l) => l.join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' }));
 }
 
@@ -1668,7 +1668,7 @@ $('reset').addEventListener('click', (e) => replaceState(freshSample(), e.target
 function balancesCsv() {
   const quote = (v) => (/[",;\t\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
   const list = years();
-  const rows = [['Account', 'Bank', 'Type', ...list.flatMap((y) => [`Start of ${y}`, `End of ${y}`])],
+  const rows = [['Your name for it', 'Bank (optional)', 'Kind of account', ...list.flatMap((y) => [`Start of ${y}`, `End of ${y}`])],
     ...state.accounts.map((a) => [a.name, a.bank ?? '', TYPES[a.type][0], ...list.flatMap((y) => [a.balances[y]?.start ?? '', a.balances[y]?.end ?? ''])])];
   // The mark at the front tells Excel that the file can hold accented letters.
   return '\uFEFF' + rows.map((row) => row.map(quote).join(',') + '\r\n').join('');
