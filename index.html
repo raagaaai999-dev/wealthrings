@@ -116,9 +116,9 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .preview { margin: 0; background: #fff; color: var(--text); border-radius: 18px; padding: 22px 24px 18px; box-shadow: 0 24px 60px rgb(0 0 0 / .3); }
 .preview figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-weight: 600; }
 .preview .pill { margin: 0; font-weight: 400; }
-.preview .change { display: inline-block; background: #eaf3ed; color: var(--brand); margin: 4px 0 8px; }
+.preview .change { display: inline-block; background: #eaf3ed; color: var(--brand); margin: 4px 0 6px; }
 .preview .legend { margin: 8px 0 0; }
-.preview svg { display: block; width: 100%; }
+.preview svg { display: block; width: 100%; margin-top: 10px; }
 .how { padding-block: 44px 40px; }
 .how > h2 { font-size: 26px; }
 .how ol { list-style: none; counter-reset: step; margin: 20px 0 28px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
@@ -246,7 +246,8 @@ a.btn { display: inline-block; text-decoration: none; }
       <figure class="preview">
         <figcaption><span>Total net worth</span><span class="pill">Example, made-up numbers</span></figcaption>
         <div class="big" id="preview-net"></div>
-        <div class="change" id="preview-change"></div> <span class="muted">change in balances</span>
+        <div class="change" id="preview-change"></div>
+        <p class="muted">Change in balances, including money added</p>
         <div id="preview-chart"></div>
         <div class="legend" aria-hidden="true"><span><i class="line" style="--c:var(--text)"></i>Net worth</span><span><i style="--c:var(--liquid)"></i>Liquid</span><span><i style="--c:var(--retirement)"></i>Retirement</span><span><i style="--c:var(--other)"></i>Other</span><span><i style="--c:var(--owed)"></i>Owed</span></div>
       </figure>
