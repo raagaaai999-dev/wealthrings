@@ -87,6 +87,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .welcome .actions { margin: 22px 0 14px; }
 .wide { width: 100%; }
 .or { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+.btn.danger { background: var(--error); border-color: var(--error); }
 #save-status.error { color: var(--error); }
 @media (max-width: 760px) {
   .welcome { padding: 24px 20px; margin-top: 12px; }
@@ -120,6 +121,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 
 <div class="wrap" id="welcome" hidden>
   <section class="card welcome" aria-labelledby="welcome-title">
+    <p class="status" id="welcome-notice" role="status" style="margin:0 0 12px" hidden></p>
     <h2 id="welcome-title">See your household’s wealth, year by year</h2>
     <p>Add up your savings, 401(k), 529, home and loans in one place, and see how the total changes each year. No bank logins.</p>
     <div class="actions">
@@ -229,6 +231,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
   <div class="actions">
     <button class="link" id="reset" type="button">Reload sample data</button>
     <button class="link" id="clear" type="button">Start with no data</button>
+    <button class="link" id="delete-account" type="button" hidden>Delete my account</button>
   </div>
 </footer>
 
@@ -251,6 +254,16 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
       <button class="link" type="button" id="delete" style="margin-left:auto">Delete account</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="remove" aria-labelledby="remove-title">
+  <h2 id="remove-title">Delete your account?</h2>
+  <p style="margin-top:10px">This permanently deletes the login for <strong id="remove-email"></strong> and every balance saved in it. It can’t be undone.</p>
+  <p class="form-error" id="remove-error" role="alert"></p>
+  <div class="actions">
+    <button class="btn alt" id="remove-cancel" type="button" autofocus>Keep my account</button>
+    <button class="btn danger" id="remove-go" type="button">Delete my account</button>
+  </div>
 </dialog>
 
 <dialog id="auth" aria-labelledby="auth-title">
@@ -714,6 +727,7 @@ function show(view) {
   $('sample-pill').hidden = view !== 'app' || !state.sample;
   $('sign-in').hidden = !cloud || Boolean(user) || view !== 'app';
   $('sign-out').hidden = $('user-email').hidden = !user || view === 'welcome';
+  $('delete-account').hidden = !user;
   $('user-email').textContent = user?.email ?? '';
   $('where-saved').textContent = user ? 'Your entries are saved to your WealthRings account, stored with Supabase.' : 'Your entries stay in this browser.';
   if (view === 'app') render();
@@ -802,6 +816,35 @@ async function signOut(button) {
   // The SIGNED_OUT event reloads the page, which clears the balances from memory.
 }
 
+const NOTICE_FLAG = 'wealthrings-deleted';
+$('delete-account').addEventListener('click', () => {
+  $('remove-email').textContent = user.email ?? 'this account';
+  $('remove-error').textContent = '';
+  $('remove').showModal();
+});
+$('remove-cancel').addEventListener('click', () => $('remove').close());
+$('remove').addEventListener('cancel', (e) => { if ($('remove-go').disabled) e.preventDefault(); });
+$('remove-go').addEventListener('click', async () => {
+  $('remove-go').disabled = $('remove-cancel').disabled = true;
+  if (saving) await saving;
+  const pending = unsaved;
+  unsaved = false;
+  try {
+    // The database works out who is asking from their login, so no user id is sent.
+    const { error } = await cloud.rpc('delete_my_account');
+    if (error) throw error;
+    try { sessionStorage.setItem(NOTICE_FLAG, 'yes'); } catch { /* Storage is blocked. */ }
+    // The SIGNED_OUT event reloads the page.
+    await cloud.auth.signOut({ scope: 'local' });
+  } catch (err) {
+    console.error('Delete failed', err.message);
+    $('remove-error').textContent = 'Your account was not deleted. Please check your connection and try again.';
+    if (pending) saveToAccount();
+  } finally {
+    $('remove-go').disabled = $('remove-cancel').disabled = false;
+  }
+});
+
 let authMode = 'signin';
 function openAuth(mode) {
   authMode = mode;
@@ -882,6 +925,13 @@ if (!cloud) {
         if (user) { unsaved = false; location.reload(); }
       } else if (event === 'INITIAL_SESSION') {
         show(demoChosen.get() ? 'app' : 'welcome');
+        try {
+          if (sessionStorage.getItem(NOTICE_FLAG)) {
+            sessionStorage.removeItem(NOTICE_FLAG);
+            $('welcome-notice').textContent = 'Your account and its saved balances have been deleted.';
+            $('welcome-notice').hidden = false;
+          }
+        } catch { /* Storage is blocked. */ }
         if (cameBackWithError) {
           history.replaceState(null, '', location.pathname);
           openAuth('signin');

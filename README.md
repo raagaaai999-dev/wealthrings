@@ -20,7 +20,7 @@ Live app: https://wealthrings.vercel.app/
 
 The app runs without login until `config.js` is filled in.
 
-1. Create a [Supabase](https://supabase.com/dashboard) project. In its SQL Editor, run `supabase/setup.sql` once. It creates the table and the rules that keep each person's data private.
+1. Create a [Supabase](https://supabase.com/dashboard) project. In its SQL Editor, run `supabase/setup.sql` once, then `supabase/delete-account.sql` once. They create the table, the rules that keep each person's data private, and the "Delete my account" action.
 2. Put the project URL and the **publishable** key in `config.js`. Both are safe to be public. Never add a secret key.
 3. In Supabase under Authentication, set the Site URL to the live address. Turn off "Confirm email" unless you have set up your own email sender, because the built-in one only reaches your own team.
 4. For Google, add a Google client ID and secret in Supabase, then set `googleSignIn: true` in `config.js`.
@@ -43,6 +43,8 @@ The app opens with made-up sample accounts. `sample-transactions.csv` is a made-
 - `index.html`: the app
 - `config.js`: public login settings
 - `supabase/setup.sql`: database table and privacy rules
+- `supabase/delete-account.sql`: lets a signed-in person delete their own account
+- `privacy.html`: privacy page
 - `vendor/supabase.js`: Supabase browser library 2.121.0 (MIT)
 - `api/parse.js`: the server function that calls Gemini, so the key stays private
 - `sample-transactions.csv`: demo transactions
