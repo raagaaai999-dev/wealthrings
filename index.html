@@ -150,6 +150,10 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .how h3::before { content: counter(step) ". "; color: var(--brand); }
 .wide { width: 100%; }
 .or { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+.copy { margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: #eaf3ed; }
+.copy h3 { font-size: 16px; }
+.copy .btn { margin-top: 10px; }
+.copy .status:empty { display: none; }
 .btn.danger { background: var(--error); border-color: var(--error); }
 #save-status.error { color: var(--error); }
 .setup { max-width: 820px; margin: 0 auto; padding: 28px; }
@@ -501,7 +505,7 @@ a.btn { display: inline-block; text-decoration: none; }
   <p>Please use sample data only. <span id="where-saved">Your entries stay in this browser.</span> A learning project, not financial advice. <a href="privacy.html">Privacy</a></p>
   <div class="actions">
     <button class="link" id="reset" type="button">Reload sample data</button>
-    <button class="link" id="clear" type="button">Start with no data</button>
+    <button class="link" id="clear" type="button">Clear all my balances</button>
     <button class="link" id="delete-account" type="button" hidden>Delete my account</button>
   </div>
 </footer>
@@ -538,6 +542,21 @@ a.btn { display: inline-block; text-decoration: none; }
   </div>
 </dialog>
 
+<dialog id="wipe" aria-labelledby="wipe-title">
+  <h2 id="wipe-title">Clear all my balances?</h2>
+  <p id="wipe-what" style="margin-top:10px"></p>
+  <div class="copy">
+    <h3>Save a copy first</h3>
+    <p class="muted">You can edit the file and import it back later.</p>
+    <button class="btn" id="wipe-download" type="button">Download as CSV</button>
+    <p class="status" id="wipe-status" role="status"></p>
+  </div>
+  <p class="muted" id="wipe-months" hidden>Monthly income and expense totals from an earlier version are removed too. They aren’t in the file.</p>
+  <div class="actions">
+    <button class="btn alt" id="wipe-cancel" type="button" autofocus>Keep my balances</button>
+    <button class="btn danger" id="wipe-go" type="button">Clear all</button>
+  </div>
+</dialog>
 <dialog id="auth" aria-labelledby="auth-title">
   <form id="auth-form" novalidate>
     <h2 id="auth-title"></h2>
@@ -842,6 +861,7 @@ function render() {
   $('sample-pill').hidden = !state.sample;
   const empty = !state.accounts.length;
   $('empty-account').hidden = !empty;
+  $('clear').hidden = empty && !state.months.length;
   // Sample accounts would be saved into a signed-in person's own account.
   $('copy-demo').hidden = Boolean(user);
   $('hero').hidden = $('sheet-head').hidden = $('sheet').hidden = empty;
@@ -1269,6 +1289,11 @@ function readBalances(raw) {
   const bankAt = head.findIndex((t) => /bank|company|institution|provider/i.test(t));
   const nameAt = head.findIndex((t, i) => i !== typeAt && i !== bankAt && isLabel(t) && !isNumber(t));
   if (head.some((t) => isLabel(t) && isNumber(t))) notes.push('Ignored the account number column. WealthRings never needs account numbers.');
+  // Our own download has "Start of 2026" next to "End of 2026" for every year, and both are kept as they are.
+  const starts = new Map(head.flatMap((t, i) => (/^start of \d{4}$/i.test(t) ? [[Number(t.slice(-4)), i]] : [])));
+  const ends = head.filter((t) => /^end of \d{4}$/i.test(t)).map((t) => Number(t.slice(-4)));
+  const paired = starts.size > 0 && starts.size === ends.length && ends.every((y) => starts.has(y)) && columns.filter(Boolean).length === starts.size * 2;
+  if (paired) for (const i of starts.values()) columns[i] = null;
   const byYear = new Map();
   columns.forEach((c, i) => { if (c) byYear.set(c.year, [...(byYear.get(c.year) ?? []), { ...c, i }]); });
   for (const [year, list] of byYear) {
@@ -1281,7 +1306,7 @@ function readBalances(raw) {
     const typed = typeAt < 0 ? '' : r[typeAt] ?? '';
     const full = nameAt < 0 ? typed : r[nameAt] ?? '';
     const name = full.replace(/\d(?:[\s-]?\d){5,}/g, '').replace(/\s{2,}/g, ' ').trim().slice(0, 60);
-    if (isTotalRow(full) || isTotalRow(typed)) { notes.push(`Left out the “${full || typed}” row, because WealthRings adds up the total itself.`); continue; }
+    if (!(paired && guessType(typed)) && (isTotalRow(full) || isTotalRow(typed))) { notes.push(`Left out the “${full || typed}” row, because WealthRings adds up the total itself.`); continue; }
     const type = guessType(typed) ?? guessType(name), values = {};
     for (const [year, list] of byYear) {
       const text = list.map((c) => r[c.i] ?? '').find(Boolean);
@@ -1289,10 +1314,20 @@ function readBalances(raw) {
       const n = parseMoney(text);
       values[year] = Number.isNaN(n) || n === null ? { bad: text } : { n };
     }
-    if (!Object.keys(values).length) continue;
+    const from = {};
+    if (paired) {
+      for (const [year, i] of starts) {
+        const text = r[i] ?? '', n = parseMoney(text);
+        if (!text) continue;
+        if (!values[year]) notes.push(`Left out ${year} for ${name || typed}, because its end balance is blank.`);
+        else if (Number.isNaN(n)) notes.push(`Couldn’t read the start of ${year} for ${name || typed}, so it’s left blank.`);
+        else from[year] = { n };
+      }
+    }
+    if (!Object.keys(values).length && !(paired && type)) continue;
     if (name !== full.trim().slice(0, 60) && /\d{6}/.test(full.replace(/[\s-]/g, ''))) hidNumbers = true;
     if (!name && !type) { notes.push('Left out a row that has balances but no account name.'); continue; }
-    found.push({ id: newId(), name: name || TYPES[type][0], bank: bankAt < 0 ? '' : (r[bankAt] ?? '').slice(0, 40), type, values });
+    found.push({ id: newId(), name: name || TYPES[type][0], bank: bankAt < 0 ? '' : (r[bankAt] ?? '').slice(0, 40), type, values, ...(paired && { from }) });
   }
   if (hidNumbers) notes.push('Removed long numbers from the account names, in case they were account numbers.');
   if (!found.length) throw new Error('I found the column names, but no balances under them.');
@@ -1313,7 +1348,7 @@ function readSheets(sheets) {
     notes.push(...part.notes);
     for (const f of part.found) {
       const twin = found.find((g) => g.sheet !== name && nameKey(g.name, g.bank) === nameKey(f.name, f.bank) && g.type === f.type && !Object.keys(f.values).some((y) => g.values[y]));
-      if (twin) Object.assign(twin.values, f.values); else found.push({ ...f, sheet: name });
+      if (twin) { Object.assign(twin.values, f.values); if (f.from) twin.from = { ...twin.from, ...f.from }; } else found.push({ ...f, sheet: name });
     }
   }
   if (!found.length) throw firstError ?? new Error('That file is empty.');
@@ -1327,7 +1362,7 @@ function importedAccounts() {
     const balances = {};
     for (const [key, v] of Object.entries(f.values)) {
       if (v.n === undefined) continue;
-      const before = f.values[Number(key) - 1];
+      const before = f.from ? f.from[key] : f.values[Number(key) - 1];
       balances[key] = { start: before?.n === undefined ? null : importedValue(f, before), end: importedValue(f, v) };
     }
     return { id: f.id, name: f.name.trim(), ...(f.bank.trim() && { bank: f.bank.trim() }), type: f.type, balances };
@@ -1367,6 +1402,9 @@ function drawFound() {
     x.addEventListener('click', () => { draft.found = draft.found.filter((g) => g !== f); drawFound(); });
     const list = el('dl');
     for (const [year, v] of Object.entries(f.values)) {
+      // A start that differs from the end of the year before is shown too.
+      const start = f.from?.[year];
+      if (start && start.n !== f.values[year - 1]?.n) list.append(el('div', {}, el('dt', { textContent: `Start of ${year}` }), el('dd', { textContent: money(importedValue(f, start)) + (f.type && debtType(f.type) ? ' owed' : '') })));
       const ok = v.n !== undefined;
       list.append(el('div', {}, el('dt', { textContent: Number(year) === THIS_YEAR ? 'Now' : `End of ${year}` }), el('dd', { className: ok ? '' : 'bad', textContent: ok ? money(importedValue(f, v)) + (f.type && debtType(f.type) ? ' owed' : '') : `Couldn’t read “${v.bad.slice(0, 20)}”, so it’s left blank` })));
     }
@@ -1746,13 +1784,40 @@ function replaceState(next, button, ask) {
     setTimeout(() => { button.textContent = label; delete button.dataset.sure; }, 4000);
     return;
   }
+  showState(next);
+}
+function showState(next) {
   state = next; shownYear = null; openGroups.clear();
   $('ai-status').textContent = $('csv-status').textContent = '';
   save(); render(); scrollTo(0, 0);
   if (!next.accounts.length) openSetup();
 }
 $('reset').addEventListener('click', (e) => replaceState(freshSample(), e.target, 'Replace your entries? Press again'));
-$('clear').addEventListener('click', (e) => replaceState({ sample: false, accounts: [], months: [] }, e.target, 'Remove everything? Press again'));
+// One row per account, with a start and an end for each year, so the import can put everything back as it was.
+function balancesCsv() {
+  const quote = (v) => (/[",;\t\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v);
+  const list = years();
+  const rows = [['Account', 'Bank', 'Type', ...list.flatMap((y) => [`Start of ${y}`, `End of ${y}`])],
+    ...state.accounts.map((a) => [a.name, a.bank ?? '', TYPES[a.type][0], ...list.flatMap((y) => [a.balances[y]?.start ?? '', a.balances[y]?.end ?? ''])])];
+  // The mark at the front tells Excel that the file can hold accented letters.
+  return '\uFEFF' + rows.map((row) => row.map(quote).join(',') + '\r\n').join('');
+}
+$('clear').addEventListener('click', () => {
+  const n = state.accounts.length;
+  $('wipe-what').textContent = `This removes ${n === 1 ? 'your account' : `all ${n} accounts`} and every balance in ${n === 1 ? 'it' : 'them'}.${user ? ' You stay signed in.' : ''}`;
+  $('wipe-what').hidden = $('wipe').querySelector('.copy').hidden = !n;
+  $('wipe-months').hidden = state.sample || !state.months.length;
+  $('wipe-status').textContent = '';
+  $('wipe').showModal();
+});
+$('wipe-download').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([balancesCsv()], { type: 'text/csv' }));
+  el('a', { href: url, download: 'my-wealthrings-balances.csv' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  $('wipe-status').textContent = 'Check that the file is in your downloads before you clear.';
+});
+$('wipe-cancel').addEventListener('click', () => $('wipe').close());
+$('wipe-go').addEventListener('click', () => { $('wipe').close(); showState({ sample: false, accounts: [], months: [] }); });
 
 /* ---------- Optional login ---------- */
 const config = window.WEALTHRINGS_CONFIG ?? {};
@@ -1847,7 +1912,7 @@ async function openAccount(nextUser) {
   user = nextUser;
   demoChosen.set(false);
   if ($('auth').open) $('auth').close();
-  if ($('dialog').open) $('dialog').close();
+  for (const id of ['dialog', 'wipe']) if ($(id).open) $(id).close();
   draft = null;
   $('ai-status').textContent = $('csv-status').textContent = '';
   $('loading-text').textContent = 'Loading your accounts…';
@@ -1866,7 +1931,7 @@ async function openAccount(nextUser) {
 }
 // Pick up changes made on another device, so that an old tab doesn't overwrite them.
 document.addEventListener('visibilitychange', async () => {
-  const idle = () => user && !unsaved && !saving && !$('dialog').open && !document.querySelector('main').hidden;
+  const idle = () => user && !unsaved && !saving && !$('dialog').open && !$('wipe').open && !document.querySelector('main').hidden;
   if (document.visibilityState !== 'visible' || !idle()) return;
   const before = state, snapshot = JSON.stringify(state);
   try {
