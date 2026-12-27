@@ -82,6 +82,17 @@ export function outputText(interaction) {
 
 const fail = (status, error) => Response.json({ error }, { status });
 
+// Gemini sometimes answers "busy" for a moment, so a busy answer is tried twice more after a short wait.
+async function askGemini(options) {
+  for (const wait of [500, 1500, 0]) {
+    const res = await fetch(URL, options);
+    if (res.status < 500 || !wait) return res;
+    console.warn('Gemini busy, trying again', res.status);
+    await res.body?.cancel();
+    await new Promise((done) => setTimeout(done, wait));
+  }
+}
+
 export default {
   async fetch(request) {
     if (request.method !== 'POST') return fail(405, 'Use POST.');
@@ -109,7 +120,7 @@ export default {
       .map((a) => ({ name: a.name.slice(0, 60), bank: typeof a.bank === 'string' ? a.bank.slice(0, 40) : null, type: a.type }));
 
     try {
-      const res = await fetch(URL, {
+      const res = await askGemini({
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
@@ -122,6 +133,7 @@ export default {
       });
       if (!res.ok) {
         console.error('Gemini error', res.status, (await res.text()).slice(0, 500));
+        if (res.status >= 500) return fail(503, 'The AI service is busy right now. Please try again in a moment.');
         if (res.status === 429) return fail(429, 'The free AI limit has been reached for now. Try again shortly.');
         return fail(502, 'The AI service did not accept the request.');
       }
