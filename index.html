@@ -14,7 +14,7 @@
 :root {
   color-scheme: light;
   --bg: #f4f6f2; --card: #fff; --line: #e1e6df; --text: #17231c; --muted: #5a665e;
-  --brand: #1b5e3a; --chart: #1f7a4a; --liquid: #1f7a4a; --retirement: #4a3aa7; --other: #c98500; --owed: #87928a; --deep: #123f29; --income: #257de0; --expense: #d6336c; --error: #a32a2a;
+  --brand: #1b5e3a; --chart: #1f7a4a; --liquid: #1f7a4a; --retirement: #4a3aa7; --other: #c98500; --owed: #5c1a1e; --deep: #123f29; --income: #257de0; --expense: #d6336c; --error: #a32a2a;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -71,7 +71,18 @@ textarea { display: block; margin-top: 10px; resize: vertical; min-height: 52px;
 .status:empty { display: none; }
 .status.error, .form-error { color: var(--error); }
 .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-.sheet .total { font-size: 28px; font-weight: 650; }
+.sheet .total { font-size: 28px; font-weight: 650; line-height: 1.2; }
+/* What you own is green with a plus. What you owe is dark red with a minus. */
+.side { display: flex; align-items: center; gap: 10px; color: #fff; background: var(--brand); }
+.side.owe { background: var(--owed); }
+.side::before { content: "+"; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--brand); font-size: 20px; font-weight: 700; line-height: 1; flex: none; }
+.side.owe::before { content: "−"; color: var(--owed); }
+.sheet .side { margin: -20px -20px 14px; padding: 14px 20px; border-radius: 13px 13px 0 0; font-size: 19px; }
+.sheet .side small { margin-left: auto; font-size: 14px; font-weight: 400; }
+.setup h3.side { font-size: 17px; margin: 24px 0 4px; padding: 9px 14px; border-radius: 10px; }
+.setup .side + fieldset, .rows .side + h3 { margin-top: 10px; padding-top: 0; }
+.help { margin: 2px 0 0; }
+.help p { font-size: 14px; color: var(--muted); margin-top: 6px; }
 .group { border-top: 1px solid var(--line); }
 .group summary { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 13px 0; cursor: pointer; list-style: none; font-weight: 600; }
 .group summary::-webkit-details-marker { display: none; }
@@ -203,6 +214,7 @@ a.btn { display: inline-block; text-decoration: none; }
   .card { padding: 16px; }
   .hero, .sheet { grid-template-columns: minmax(0, 1fr); }
   .sheet { gap: 12px; }
+  .sheet .side { margin: -16px -16px 12px; padding: 12px 16px; }
   .parts ul { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .parts li { display: flex; justify-content: space-between; font-size: 15px; }
   .parts li strong { font-size: 16px; }
@@ -285,27 +297,27 @@ a.btn { display: inline-block; text-decoration: none; }
     <p class="muted" id="setup-step"></p>
     <h2 id="setup-title" tabindex="-1"></h2>
     <p class="muted" id="setup-note"></p>
+    <details class="more help" id="setup-help"><summary>How this works</summary><p id="setup-help-text"></p></details>
     <div id="choose">
       <div class="choices">
-        <button class="choice" id="choose-type" type="button"><strong>Add my accounts</strong>Tick the accounts you have, then add the balances.</button>
-        <button class="choice" id="choose-file" type="button"><strong>Import a file</strong>Use an Excel or CSV file. You check everything before it’s saved.</button>
+        <button class="choice" id="choose-type" type="button"><strong>Add my accounts</strong>Tick what you have, then fill in balances.</button>
+        <button class="choice" id="choose-file" type="button"><strong>Import a file</strong>Excel or CSV.</button>
       </div>
       <button class="link" id="setup-skip" type="button">I’ll do this later</button>
     </div>
     <div id="file-step">
       <div class="filebox">
         <h3>Already have a file?</h3>
-        <p class="muted">It needs one row per account and one column per year, such as Account, Bank, Type, 2025, 2026.</p>
+        <p class="muted">One row per account, one column per year.</p>
         <div class="actions"><button class="btn" id="balance-pick" type="button">Choose an Excel or CSV file</button></div>
         <input type="file" id="balance-file" accept=".xlsx,.csv,text/csv" aria-label="Balances file" hidden>
       </div>
       <div class="filebox">
         <h3>Starting from scratch?</h3>
-        <p class="muted">Download our template, fill it in with Excel, save it, then choose it above.</p>
+        <p class="muted">Fill in our template, then choose it above.</p>
         <div class="actions"><a class="btn alt" id="template" download="wealthrings-balances.csv">Download the template</a></div>
       </div>
       <p class="form-error" id="file-error" role="alert"></p>
-      <p class="hint">Your file is read in this browser and isn’t uploaded. Please use sample numbers only, with no account numbers.</p>
       <div class="actions"><button class="btn alt" id="file-back" type="button">Back</button></div>
     </div>
     <form id="review-form" novalidate>
@@ -323,8 +335,7 @@ a.btn { display: inline-block; text-decoration: none; }
     <form id="pick-form">
       <div id="picks"></div>
       <fieldset>
-        <legend>How many past years do you want to add?</legend>
-        <p class="muted">We’ll go one year at a time. You can stop early, or add more later.</p>
+        <legend>Add past years too?</legend>
         <div class="ticks" id="past">
           <label class="tick"><input type="radio" name="past" value="0" checked>Just this year</label>
           <label class="tick"><input type="radio" name="past" value="1">1 past year</label>
@@ -340,15 +351,14 @@ a.btn { display: inline-block; text-decoration: none; }
     </form>
     <form id="fill-form" novalidate>
       <div class="say">
-        <h3>Don’t want to fill in every box? Describe it in one go</h3>
-        <p>List your accounts in a sentence or two, with the bank if you have more than one of a kind. We fill in the rows, and you check them.</p>
-        <textarea id="say-text" rows="4" maxlength="1000" aria-label="Describe your balances" placeholder="I have $8,200 in checking at Chase, my 401(k) went from $98,000 to $118,000, and I owe $2,000 on my credit card"></textarea>
+        <h3>Fill it all in with one sentence</h3>
+        <textarea id="say-text" rows="3" maxlength="1000" aria-label="Describe your balances" placeholder="I have $8,200 in checking at Chase and I owe $2,000 on my credit card"></textarea>
         <div class="actions">
-          <button class="btn" id="say-go" type="button">Fill in the list for me</button>
+          <button class="btn" id="say-go" type="button">Fill it in for me</button>
         </div>
         <p class="status" id="say-status" role="status"></p>
         <div id="say-which"></div>
-        <p class="hint">Your words and account names go to Google Gemini. <a href="privacy.html" target="_blank">Privacy</a></p>
+        <p class="hint">Sent to Google Gemini. <a href="privacy.html" target="_blank">Privacy</a></p>
       </div>
       <label id="fill-year-box" class="muted" style="display:inline-block;margin-top:14px">Year <select class="year" id="fill-year"></select></label>
       <div class="rows" id="rows"></div>
@@ -373,7 +383,6 @@ a.btn { display: inline-block; text-decoration: none; }
 <main class="wrap">
   <section class="card" id="empty-account" hidden>
     <h2>Add your accounts to see your net worth</h2>
-    <p class="muted">Tick the accounts you have, then fill in the balances on one screen.</p>
     <div class="actions">
       <button class="btn" id="start-setup" type="button">Set up my accounts</button>
       <button class="btn alt" id="copy-demo" type="button">Use the demo accounts</button>
@@ -388,7 +397,7 @@ a.btn { display: inline-block; text-decoration: none; }
       </div>
       <div class="big" id="net"></div>
       <div class="change" id="net-change"></div>
-      <p class="muted">This is the change in your balances. It includes money you added, not only growth.</p>
+      <p class="muted">Change in balances, including money you added.</p>
       <p class="muted" id="missing" style="margin-top:8px" hidden></p>
       <button class="link" id="update-stale" type="button" hidden>Update all balances</button>
     </div>
@@ -415,13 +424,13 @@ a.btn { display: inline-block; text-decoration: none; }
   </div>
   <div class="sheet" id="sheet">
     <section class="card" aria-labelledby="assets-title">
-      <h2 id="assets-title">Assets: what you own</h2>
+      <h2 class="side" id="assets-title">What you own <small>Assets</small></h2>
       <div class="total" id="assets-total"></div>
       <p class="muted" id="assets-change" style="margin-bottom:10px"></p>
       <div id="assets"></div>
     </section>
     <section class="card" aria-labelledby="liab-title">
-      <h2 id="liab-title">Liabilities: what you owe</h2>
+      <h2 class="side owe" id="liab-title">What you owe <small>Liabilities</small></h2>
       <div class="total" id="liab-total"></div>
       <p class="muted" id="liab-change" style="margin-bottom:10px"></p>
       <div id="liabilities"></div>
@@ -429,8 +438,8 @@ a.btn { display: inline-block; text-decoration: none; }
   </div>
 
   <section class="card" aria-labelledby="ai-title">
-    <h2 id="ai-title">Quick update: tell us what changed</h2>
-    <p class="muted">Type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
+    <h2 id="ai-title">Quick update</h2>
+    <p class="muted">Check it before it’s saved. Your words and account names go to Google Gemini.</p>
     <form id="ai-form">
       <textarea id="ai-text" rows="2" maxlength="1000" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
       <div class="actions">
@@ -467,7 +476,7 @@ a.btn { display: inline-block; text-decoration: none; }
 </main>
 
 <footer class="wrap muted">
-  <p>Please use sample data only. <span id="where-saved">Your entries stay in this browser.</span> When you use the AI box, your words and your account and bank names are sent to Google Gemini. This is a learning project, not financial advice. <a href="privacy.html">Privacy</a></p>
+  <p>Please use sample data only. <span id="where-saved">Your entries stay in this browser.</span> A learning project, not financial advice. <a href="privacy.html">Privacy</a></p>
   <div class="actions">
     <button class="link" id="reset" type="button">Reload sample data</button>
     <button class="link" id="clear" type="button">Start with no data</button>
@@ -487,7 +496,7 @@ a.btn { display: inline-block; text-decoration: none; }
       <label><span id="start-label">Start of year</span><input id="f-start" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
       <label><span id="end-label">End of year</span><input id="f-end" inputmode="decimal" placeholder="$0" autocomplete="off"></label>
     </div>
-    <p class="hint">Not sure about the start? Leave it blank. Use 0 if the account is new this year. For this year, the end is the balance now.</p>
+    <p class="hint">Leave the start blank if you’re not sure, or 0 if it’s new.</p>
     <p class="form-error" id="form-error" role="alert"></p>
     <div class="actions">
       <button class="btn">Save</button>
@@ -546,8 +555,8 @@ const TYPES = {
   creditcard: ['Credit card', 'cards'], loan: ['Loan', 'loans'],
 };
 const HINTS = {
-  realestate: 'Enter what the property is worth minus the mortgage. Don’t add the mortgage again as a loan.',
-  loan: 'For car, student and personal loans. Leave out a mortgage if your real estate value already has it taken off.',
+  realestate: 'Its value minus the mortgage.',
+  loan: 'Leave out a mortgage you already took off your home’s value.',
 };
 const groupOf = (a) => TYPES[a.type][1];
 const fullName = (a) => (a.bank ? `${a.name}, ${a.bank}` : a.name);
@@ -677,7 +686,7 @@ function changeText(t, debt, year) {
 }
 
 /* ---------- Drawing ---------- */
-const CHART_GROUPS = [['liquid', 'Liquid', '#1f7a4a'], ['retirement', 'Retirement', '#4a3aa7'], ['other', 'Other', '#c98500'], ['owed', 'Owed', '#87928a']];
+const CHART_GROUPS = [['liquid', 'Liquid', '#1f7a4a'], ['retirement', 'Retirement', '#4a3aa7'], ['other', 'Other', '#c98500'], ['owed', 'Owed', '#5c1a1e']];
 const groupEnd = (key, year) => sum(state.accounts.filter((a) => (key === 'owed' ? isDebt(a) : groupOf(a) === key)), year).end;
 // What makes up the net worth: a bar for what is owned, and every part by name and amount.
 function partsOf(accounts, year) {
@@ -780,7 +789,7 @@ function drawSide(target, side, year) {
       openGroups[box.open ? 'add' : 'delete'](key);
       updateToggle();
     });
-    box.append(el('summary', {}, el('span', { textContent: g.label, className: debt ? '' : 'dot', style: debt ? '' : `--c:var(--${key})` }), el('span', { className: 'num' }, money(t.end), el('small', { textContent: changeText(t, debt, year) }))));
+    box.append(el('summary', {}, el('span', { textContent: g.label, className: 'dot', style: `--c:var(--${debt ? 'owed' : key})` }), el('span', { className: 'num' }, money(t.end), el('small', { textContent: changeText(t, debt, year) }))));
     for (const a of all) {
       const b = balanceOf(a, year), exact = a.balances[year];
       const detail = !b ? `for ${year}` : b.stale ? `Not updated since ${b.stale}` : b.implied ? `From the start of ${year + 1}`
@@ -926,9 +935,12 @@ $('manual').addEventListener('click', () => openForm({}, 'add'));
 /* ---------- Guided setup and "Update all balances" ---------- */
 // The draft holds what is typed for each account and year. Nothing is saved until "Save all balances".
 let draft = null;
-const PICK_LABELS = { liquid: 'Everyday money and investments', retirement: 'Retirement', other: 'Other things you own', cards: 'Credit cards', loans: 'Loans' };
+const PICK_LABELS = { liquid: 'Cash and investments', retirement: 'Retirement', other: 'Other', cards: 'Credit cards', loans: 'Loans' };
 const debtType = (type) => GROUPS[TYPES[type][1]].side === 'liability';
+const sideHead = (side) => el('h3', { className: side === 'liability' ? 'side owe' : 'side', textContent: side === 'liability' ? 'What you owe' : 'What you own' });
+let pickSide;
 for (const [key, g] of Object.entries(GROUPS)) {
+  if (pickSide !== g.side) $('picks').append(sideHead(pickSide = g.side));
   const types = Object.entries(TYPES).filter(([, t]) => t[1] === key);
   const ticks = el('div', { className: 'ticks' });
   for (const [t, [label]] of types) ticks.append(el('label', { className: 'tick' }, el('input', { type: 'checkbox', value: t }), label));
@@ -991,6 +1003,14 @@ function closeSetup() {
   show('app');
   scrollTo(0, 0);
 }
+// One short line, with the rest behind "How this works".
+function setupText(line, more) {
+  $('setup-note').textContent = line;
+  $('setup-note').hidden = !line;
+  $('setup-help').hidden = !more;
+  $('setup-help').open = false;
+  $('setup-help-text').textContent = more;
+}
 function drawSetup() {
   const pick = draft.step === 1;
   show('setup');
@@ -1006,9 +1026,9 @@ function drawSetup() {
   const y = draft.year, past = draft.first && y !== THIS_YEAR, next = draft.first ? draft.years[draft.step - 1] : undefined;
   $('setup-step').textContent = draft.first ? (pick ? 'Step 1' : `Step ${draft.step} of ${draft.years.length + 1}`) : '';
   $('setup-title').textContent = pick ? 'What do you have?' : draft.first ? (past ? `Now go back to ${y}` : `Your ${y} balances`) : 'Update all balances';
-  $('setup-note').textContent = pick ? 'Tick everything that applies. Got two of something, such as checking at two banks? Add the second on the next screen. You can also describe your balances there in one go.'
-    : past ? `The end of ${y} is filled in from the start of ${y + 1}, so you only need the start of ${y}. Use 0 if you didn’t have the account yet, and leave anything you don’t know blank.`
-    : `Don’t know a starting balance? Leave it blank. Use 0 if the account was opened that year. ${draft.first ? 'You can rename any account.' : 'Accounts you leave blank keep their last known balance.'} Please use sample numbers only.`;
+  setupText(...(pick ? ['Tick everything you have.', 'Got two of something, such as checking at two banks? Tick it once, then add the second on the next screen. Past years come after this year, one at a time, and you can stop early or add more later.']
+    : past ? [`What was in each account at the start of ${y}?`, `The end of ${y} is already filled in from the start of ${y + 1}. Use 0 if you didn’t have the account yet, and leave anything you don’t know blank.`]
+    : [draft.first ? 'Sample numbers only. Blanks are fine.' : 'Fill in only what changed. Use sample numbers only.', `You can describe your accounts in a sentence, or fill in the boxes. If you have more than one of a kind, add the bank. Use 0 for the start if the account was opened that year.${draft.first ? '' : ' Accounts you leave blank keep their last known balance.'} AI can make mistakes, so check anything it fills in. Your words and account names go to Google Gemini. Never enter account numbers.`]));
   $('fill-go').textContent = next ? `Next: ${next}` : 'Save all balances';
   $('fill-finish').hidden = !next;
   $('fill-year-box').hidden = draft.first;
@@ -1028,13 +1048,15 @@ function toTop() {
 }
 function drawRows() {
   const y = draft.year, now = y === THIS_YEAR;
+  let side;
   $('rows').replaceChildren();
   for (const [key, g] of Object.entries(GROUPS)) {
     const rows = draft.rows.filter((r) => TYPES[r.type][1] === key);
     if (!rows.length) continue;
     const debt = g.side === 'liability';
-    const heads = [debt ? `Owed at start of ${y}` : `Start of ${y}`, debt ? (now ? 'Owed now' : `Owed at end of ${y}`) : now ? 'Balance now' : `End of ${y}`];
-    $('rows').append(el('h3', { textContent: g.label }), el('div', { className: 'cols' }, el('span', { textContent: 'Account' }), el('span', { textContent: 'Bank or company' }), ...heads.map((h) => el('span', { textContent: h }))));
+    const heads = [`Start of ${y}`, debt ? (now ? 'Owed now' : `Owed at end of ${y}`) : now ? 'Balance now' : `End of ${y}`];
+    if (side !== g.side) $('rows').append(sideHead(side = g.side));
+    $('rows').append(el('h3', { textContent: g.label }), el('div', { className: 'cols' }, el('span', { textContent: 'Account' }), el('span', { textContent: 'Bank' }), ...heads.map((h) => el('span', { textContent: h }))));
     rows.sort((a, b) => Object.keys(TYPES).indexOf(a.type) - Object.keys(TYPES).indexOf(b.type));
     rows.forEach((r, at) => {
       const c = cell(r, y);
@@ -1047,15 +1069,15 @@ function drawRows() {
       bank.dataset.at = `${r.id}:bank`;
       bank.setAttribute('aria-label', `Bank or company for ${r.name}`);
       bank.addEventListener('input', () => { r.bank = bank.value; draft.dirty = true; });
-      box.append(el('label', {}, el('span', { textContent: 'Bank or company' }), bank));
+      box.append(el('label', {}, el('span', { textContent: 'Bank' }), bank));
       if (c.ai) {
         box.classList.add('ai');
-        box.append(el('p', { className: 'check', textContent: 'Filled in for you. Please check it.' }));
+        box.append(el('p', { className: 'check', textContent: 'Please check this one.' }));
       }
       ['start', 'end'].forEach((k, i) => {
         const input = el('input', { value: c[k], inputMode: 'decimal', placeholder: '$', autocomplete: 'off' });
         input.dataset.at = `${r.id}:${k}`;
-        input.setAttribute('aria-label', `${fullName(r)}, ${heads[i]}`);
+        input.setAttribute('aria-label', `${fullName(r)}, ${debt && k === 'start' ? 'owed at ' : ''}${heads[i]}`);
         input.addEventListener('input', () => { typeInto(r, y, k, input.value); c.ai = false; draft.dirty = true; input.removeAttribute('aria-invalid'); drawTotal(); });
         input.addEventListener('blur', () => { const n = parseMoney(input.value); if (n !== null && !Number.isNaN(n) && input.value !== asInput(n)) { input.value = asInput(n); typeInto(r, y, k, input.value); } });
         box.append(el('label', {}, el('span', { textContent: heads[i] }), input));
@@ -1069,7 +1091,7 @@ function drawRows() {
       if (HINTS[r.type]) box.append(el('p', { className: 'hint', textContent: HINTS[r.type] }));
       $('rows').append(box);
       if (rows[at + 1]?.type !== r.type) {
-        const more = el('button', { type: 'button', className: 'link another', textContent: `+ Add another: ${TYPES[r.type][0].replace(' (net value)', '')}` });
+        const more = el('button', { type: 'button', className: 'link another', textContent: `+ Another ${TYPES[r.type][0].replace(' (net value)', '').replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}` });
         more.addEventListener('click', () => addRow(r.type));
         $('rows').append(more);
       }
@@ -1083,7 +1105,7 @@ function drawTotal() {
   const left = draft.rows.filter((r) => { const c = cell(r, y); return !c.end.trim() || (past && !c.start.trim()); }).length;
   $('fill-label').textContent = y === THIS_YEAR ? 'Net worth now' : `Net worth at the end of ${y}`;
   $('fill-total').textContent = money(t.end);
-  $('fill-left').textContent = !draft.rows.length ? 'Add an account to begin.' : left ? `${left} of ${draft.rows.length} still to fill in for ${y}` : `All ${draft.rows.length} filled in for ${y}`;
+  $('fill-left').textContent = !draft.rows.length ? 'Add an account to begin.' : left ? `${left} of ${draft.rows.length} left to fill in` : 'All filled in';
 }
 // Returns the first problem as { msg, row, field, year }, or null.
 function checkDraft() {
@@ -1279,13 +1301,13 @@ function importedAccounts() {
 }
 function drawImport() {
   const text = {
-    choose: ['How do you want to add your accounts?', 'It takes a few minutes. You can change everything later.'],
-    file: ['Import your balances', ''],
-    review: ['Check what we found', 'Nothing is saved yet. Check the names, types and balances.'],
+    choose: ['Add your accounts', '', ''],
+    file: ['Import your balances', 'Use sample numbers only.', 'The columns can be Account, Bank, Type, 2025 and 2026, for example. Your file is read in this browser and isn’t uploaded. Leave out account numbers. You check everything before it’s saved.'],
+    review: ['Check what we found', 'Nothing is saved yet.', ''],
   }[draft.step];
   $('setup-step').textContent = '';
   $('setup-title').textContent = text[0];
-  $('setup-note').textContent = text[1];
+  setupText(text[1], text[2]);
   $('file-error').textContent = $('review-error').textContent = '';
   if (draft.step === 'review') drawFound();
   toTop();
