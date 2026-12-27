@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy | WealthRings</title>
+<style>
+body { margin: 0; background: #f4f6f2; color: #17231c; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 680px; margin: 24px auto; padding: 24px; background: #fff; border: 1px solid #e1e6df; border-radius: 14px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 12px 0; }
+h2 { font-size: 18px; margin: 24px 0 6px; }
+p, ul { margin: 0 0 10px; }
+a { color: #1b5e3a; }
+@media (max-width: 720px) { main { margin: 12px; padding: 18px; } }
+</style>
+</head>
+<body>
+<main>
+  <a href="/">Back to WealthRings</a>
+  <h1>Privacy</h1>
+  <p>WealthRings is a hackathon demo for tracking made-up account balances year by year. Please don’t enter real financial details, account numbers or bank passwords.</p>
+  <p>Last updated: 12/27/2026</p>
+
+  <h2>If you use the demo</h2>
+  <p>You don’t need to sign in. What you enter is saved only in your own browser, except for anything you send with the AI box, described below.</p>
+
+  <h2>If you create an account</h2>
+  <p>We use Supabase, a database and login service, to store:</p>
+  <ul>
+    <li>your email address and sign-in details. Supabase stores a scrambled version of your password, not the password itself.</li>
+    <li>if you sign in with Google, the basic profile Google shares, such as your name, email address and profile picture. We use it only to sign you in and show which account is open. We never see your Google password.</li>
+    <li>the account names, types and balances you enter, and monthly income and expense totals from any CSV you upload. The CSV file and its individual transactions are read in your browser and are not stored.</li>
+  </ul>
+  <p>Database rules stop other users from seeing your saved entries. The person who runs WealthRings can access the database.</p>
+
+  <h2>If you use the AI box</h2>
+  <p>The sentence you type, and the names and types of your accounts, are sent to Google’s Gemini service to fill in the form. Your saved balances are not sent unless you type them in the sentence.</p>
+
+  <h2>Sharing</h2>
+  <p>We don’t sell your information, show ads or use tracking tools. Supabase, Google and Vercel, which hosts the site, process information to run it. They may keep technical logs, such as IP addresses, under their own policies.</p>
+
+  <h2>Deleting your information</h2>
+  <p>When you’re signed in, “Start with no data” at the bottom of the app clears your saved balances and monthly totals. To clear the demo, use the same button while signed out.</p>
+  <p>To have your login deleted too, contact <strong>[contact email to be added before launch]</strong>.</p>
+</main>
+</body>
+</html>
