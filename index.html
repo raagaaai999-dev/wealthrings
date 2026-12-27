@@ -1631,6 +1631,12 @@ addEventListener('resize', () => { if (!$('welcome').hidden) drawPreview(); });
 function show(view) {
   $('welcome').hidden = view !== 'welcome';
   document.body.classList.toggle('on-landing', view === 'welcome');
+  // After signing out or deleting an account, the browser would reopen the landing page partway down.
+  if (view !== 'loading') history.scrollRestoration = view === 'welcome' ? 'manual' : 'auto';
+  if (view === 'welcome') {
+    scrollTo(0, 0);
+    if (document.readyState !== 'complete') addEventListener('load', () => setTimeout(() => { if (!$('welcome').hidden) scrollTo(0, 0); }), { once: true });
+  }
   $('loading').hidden = view !== 'loading';
   $('setup').hidden = view !== 'setup';
   document.querySelector('main').hidden = document.querySelector('footer').hidden = view !== 'app';
