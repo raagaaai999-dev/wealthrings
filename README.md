@@ -9,11 +9,23 @@ Live app: https://wealthrings.vercel.app/
 - **Core:** enter a starting and ending balance for each account and year, then see total net worth, the yearly change, and a balance sheet of assets (liquid, retirement, other) and liabilities (credit cards, loans).
 - **AI entry:** type "My 401(k) went from $98,000 to $118,000 this year" and AI fills in the account, year and balances. You check them before saving.
 - **Income vs expenses:** upload a CSV of transactions and see monthly totals.
+- **Optional login:** try the demo with no login, or create an account to save entries and open them on another device.
 
 ## Run it
 
 - **Without AI:** open `index.html` in a browser. Everything works except the AI box.
 - **With AI:** import this repository into [Vercel](https://vercel.com/new), add an environment variable named `GEMINI_API_KEY` with a key from [Google AI Studio](https://aistudio.google.com/api-keys), and redeploy. Never put the key in this repository.
+
+## Turn on login (optional)
+
+The app runs without login until `config.js` is filled in.
+
+1. Create a [Supabase](https://supabase.com/dashboard) project. In its SQL Editor, run `supabase/setup.sql` once. It creates the table and the rules that keep each person's data private.
+2. Put the project URL and the **publishable** key in `config.js`. Both are safe to be public. Never add a secret key.
+3. In Supabase under Authentication, set the Site URL to the live address. Turn off "Confirm email" unless you have set up your own email sender, because the built-in one only reaches your own team.
+4. For Google, add a Google client ID and secret in Supabase, then set `googleSignIn: true` in `config.js`.
+
+Password reset is not built yet.
 
 ## Demo data
 
@@ -21,7 +33,7 @@ The app opens with made-up sample accounts. `sample-transactions.csv` is a made-
 
 ## Limits
 
-- Use sample data only. Entries are saved in your browser. Sentences typed in the AI box, plus account names, are sent to Google Gemini.
+- Use sample data only. Demo entries are saved in your browser, and signed-in entries are stored in Supabase. Sentences typed in the AI box, plus account names, are sent to Google Gemini.
 - The yearly change includes money added to accounts, so it is a change in balances and not investment performance.
 - Enter real estate as its value minus the mortgage, and don't add that mortgage again as a loan.
 - US dollars only. This is a learning project, not financial advice.
@@ -29,5 +41,8 @@ The app opens with made-up sample accounts. `sample-transactions.csv` is a made-
 ## Files
 
 - `index.html`: the app
+- `config.js`: public login settings
+- `supabase/setup.sql`: database table and privacy rules
+- `vendor/supabase.js`: Supabase browser library 2.121.0 (MIT)
 - `api/parse.js`: the server function that calls Gemini, so the key stays private
 - `sample-transactions.csv`: demo transactions

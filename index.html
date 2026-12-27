@@ -7,6 +7,8 @@
 <meta name="description" content="See your household's wealth, year by year.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' fill='none' stroke='%231b5e3a' stroke-width='2.5'%3E%3Ccircle cx='15' cy='15' r='13'/%3E%3Ccircle cx='14' cy='15.5' r='8'/%3E%3Ccircle cx='13.5' cy='16' r='3'/%3E%3C/svg%3E">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.6.4/chart.umd.min.js" integrity="sha512-pnU17Y0qR5fo5oyWmlxHg/7wlUhRfnsjjuDmPzWm4e4xowQ/dj/soMhdcbaJLOWE068+EDY1wpMwtvU0dPZtdQ==" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
 <style>
 :root {
   color-scheme: light;
@@ -76,7 +78,22 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
 .form-error { font-size: 14px; margin-top: 10px; }
+.user { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.user .pill { margin-left: 0; white-space: nowrap; }
+#user-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user .link { flex: none; }
+.welcome { max-width: 620px; margin: 6vh auto 0; padding: 36px; }
+.welcome h2 { font-size: 32px; line-height: 1.2; margin-bottom: 10px; }
+.welcome .actions { margin: 22px 0 14px; }
+.wide { width: 100%; }
+.or { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+#save-status.error { color: var(--error); }
 @media (max-width: 760px) {
+  .welcome { padding: 24px 20px; margin-top: 12px; }
+  .welcome h2 { font-size: 26px; }
+  .welcome .btn { width: 100%; }
+  header.wrap { flex-wrap: wrap; }
+  #user-email { max-width: 38vw; }
   .wrap { padding-inline: 16px; }
   main { gap: 12px; }
   .card { padding: 16px; }
@@ -92,10 +109,44 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 <header class="wrap">
   <svg viewBox="0 0 30 30" fill="none" stroke="#1b5e3a" stroke-width="2" aria-hidden="true"><circle cx="15" cy="15" r="13"/><circle cx="14" cy="15.5" r="8.5"/><circle cx="13.5" cy="16" r="4"/></svg>
   <h1>WealthRings</h1>
-  <span class="pill" id="sample-pill">Sample data</span>
+  <div class="user">
+    <span class="pill" id="sample-pill">Sample data</span>
+    <span class="muted" id="save-status" role="status"></span>
+    <span class="muted" id="user-email" hidden></span>
+    <button class="link" id="sign-in" type="button" hidden>Sign in</button>
+    <button class="link" id="sign-out" type="button" hidden>Sign out</button>
+  </div>
 </header>
 
+<div class="wrap" id="welcome" hidden>
+  <section class="card welcome" aria-labelledby="welcome-title">
+    <h2 id="welcome-title">See your household’s wealth, year by year</h2>
+    <p>Add up your savings, 401(k), 529, home and loans in one place, and see how the total changes each year. No bank logins.</p>
+    <div class="actions">
+      <button class="btn" id="try-demo" type="button">Try the demo</button>
+      <button class="btn alt" id="welcome-create" type="button">Create an account</button>
+      <button class="link" id="welcome-sign-in" type="button">Sign in</button>
+    </div>
+    <p class="muted">The demo uses made-up accounts and needs no login. With an account, your entries are saved so you can open them on another device. Please use sample numbers only.</p>
+  </section>
+</div>
+
+<div class="wrap" id="loading" hidden>
+  <section class="card">
+    <p id="loading-text" role="status">Loading your accounts…</p>
+    <div class="actions" id="loading-actions" hidden>
+      <button class="btn" id="retry" type="button">Try again</button>
+      <button class="btn alt" id="loading-sign-out" type="button">Sign out</button>
+    </div>
+  </section>
+</div>
+
 <main class="wrap">
+  <section class="card" id="empty-account" hidden>
+    <h2>Your account is empty</h2>
+    <p class="muted">Add your first balance below, or start with a copy of the accounts in the demo.</p>
+    <div class="actions"><button class="btn alt" id="copy-demo" type="button">Copy the demo accounts</button></div>
+  </section>
   <section class="card hero" aria-labelledby="nw-title">
     <div>
       <div class="head">
@@ -174,7 +225,7 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 </main>
 
 <footer class="wrap muted">
-  <p>Please use sample data only. Your entries stay in this browser. When you use the AI box, your sentence and account names are sent to Google Gemini. This is a learning project, not financial advice.</p>
+  <p>Please use sample data only. <span id="where-saved">Your entries stay in this browser.</span> When you use the AI box, your sentence and account names are sent to Google Gemini. This is a learning project, not financial advice.</p>
   <div class="actions">
     <button class="link" id="reset" type="button">Reload sample data</button>
     <button class="link" id="clear" type="button">Start with no data</button>
@@ -199,6 +250,25 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
       <button class="btn alt" type="button" id="cancel">Cancel</button>
       <button class="link" type="button" id="delete" style="margin-left:auto">Delete account</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="auth" aria-labelledby="auth-title">
+  <form id="auth-form" novalidate>
+    <h2 id="auth-title"></h2>
+    <div id="google-box">
+      <button class="btn alt wide" id="google" type="button" style="margin-top:14px">Continue with Google</button>
+      <p class="or">or use your email</p>
+    </div>
+    <label>Email<input id="auth-email" type="email" autocomplete="email" maxlength="254"></label>
+    <label>Password<input id="auth-password" type="password" maxlength="72"></label>
+    <p class="hint" id="auth-hint">Use at least 8 characters, and keep it somewhere safe. Password reset isn’t available yet.</p>
+    <p class="form-error" id="auth-error" role="alert"></p>
+    <div class="actions">
+      <button class="btn" id="auth-go"></button>
+      <button class="btn alt" type="button" id="auth-cancel">Cancel</button>
+    </div>
+    <button class="link" type="button" id="auth-switch"></button>
   </form>
 </dialog>
 
@@ -257,16 +327,19 @@ function sampleMonths() {
 
 /* ---------- State ---------- */
 const freshSample = () => ({ sample: true, accounts: sampleAccounts(), months: sampleMonths() });
+const isValid = (s) => s && Array.isArray(s.accounts) && Array.isArray(s.months) && s.accounts.every((a) => TYPES[a.type] && a.balances);
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE));
-    if (s && Array.isArray(s.accounts) && Array.isArray(s.months) && s.accounts.every((a) => TYPES[a.type] && a.balances)) return s;
+    if (isValid(s)) return s;
   } catch { /* Storage is blocked or unreadable, so use the sample. */ }
   return freshSample();
 }
 let state = load();
 let shownYear = null;
+let user = null; // The signed-in user, or null in the demo.
 function save() {
+  if (user) { saveToAccount(); return true; }
   try { localStorage.setItem(STORE, JSON.stringify(state)); return true; } catch { return false; }
 }
 
@@ -398,6 +471,7 @@ function render() {
   if (!list.includes(shownYear)) shownYear = list.at(-1) ?? THIS_YEAR;
   const y = shownYear, t = totals(y);
   $('sample-pill').hidden = !state.sample;
+  $('empty-account').hidden = !user || state.accounts.length > 0;
   $('year').replaceChildren(...(list.length ? list : [y]).toReversed().map((n) => new Option(n, n, false, n === y)));
   $('net').textContent = money(t.end);
   const arrow = t.change > 0 ? '▲ ' : t.change < 0 ? '▼ ' : '';
@@ -493,7 +567,7 @@ $('acct-form').addEventListener('submit', (e) => {
   if (queue.length) return nextInQueue();
   $('dialog').close();
   $('ai-status').className = 'status';
-  $('ai-status').textContent = kept ? `Saved ${name} for ${year}.` : `Added ${name}, but this browser blocked saving, so it will be gone when you close the page.`;
+  $('ai-status').textContent = kept ? `${user ? 'Updated' : 'Saved'} ${name} for ${year}.` : `Added ${name}, but this browser blocked saving, so it will be gone when you close the page.`;
   if (editing.mode === 'ai') $('ai-text').value = '';
 });
 $('cancel').addEventListener('click', () => { if (queue.length) nextInQueue(); else $('dialog').close(); });
@@ -622,7 +696,201 @@ function replaceState(next, button, ask) {
 $('reset').addEventListener('click', (e) => replaceState(freshSample(), e.target, 'Replace your entries? Press again'));
 $('clear').addEventListener('click', (e) => replaceState({ sample: false, accounts: [], months: [] }, e.target, 'Remove everything? Press again'));
 
-render();
+/* ---------- Optional login ---------- */
+const config = window.WEALTHRINGS_CONFIG ?? {};
+const cloud = config.url && config.publishableKey && window.supabase
+  ? window.supabase.createClient(config.url, config.publishableKey, { auth: { flowType: 'pkce' } })
+  : null;
+const DEMO_FLAG = 'wealthrings-demo';
+const demoChosen = {
+  get() { try { return sessionStorage.getItem(DEMO_FLAG) === 'yes'; } catch { return false; } },
+  set(on) { try { if (on) sessionStorage.setItem(DEMO_FLAG, 'yes'); else sessionStorage.removeItem(DEMO_FLAG); } catch { /* Storage is blocked. */ } },
+};
+
+function show(view) {
+  $('welcome').hidden = view !== 'welcome';
+  $('loading').hidden = view !== 'loading';
+  document.querySelector('main').hidden = document.querySelector('footer').hidden = view !== 'app';
+  $('sample-pill').hidden = view !== 'app' || !state.sample;
+  $('sign-in').hidden = !cloud || Boolean(user) || view !== 'app';
+  $('sign-out').hidden = $('user-email').hidden = !user || view === 'welcome';
+  $('user-email').textContent = user?.email ?? '';
+  $('where-saved').textContent = user ? 'Your entries are saved to your WealthRings account, stored with Supabase.' : 'Your entries stay in this browser.';
+  if (view === 'app') render();
+}
+
+// Saves run one at a time, and each sends the newest state.
+let unsaved = false, saving = null;
+function saveStatus(text, error) {
+  $('save-status').className = 'muted' + (error ? ' error' : '');
+  $('save-status').textContent = text;
+}
+function saveToAccount() {
+  unsaved = true;
+  saving ??= pushSaves().finally(() => { saving = null; });
+}
+async function pushSaves() {
+  while (unsaved) {
+    unsaved = false;
+    saveStatus('Saving…');
+    let failed;
+    try {
+      const { error } = await cloud.from('wealth_data').upsert({ user_id: user.id, data: state, updated_at: new Date().toISOString() });
+      failed = error;
+    } catch (err) { failed = err; }
+    if (failed) {
+      console.error('Save failed', failed.message);
+      unsaved = true;
+      saveStatus('Not saved. Trying again soon.', true);
+      setTimeout(() => { if (unsaved) saveToAccount(); }, 5000);
+      return;
+    }
+  }
+  saveStatus('Saved');
+}
+addEventListener('beforeunload', (e) => { if (unsaved || saving) e.preventDefault(); });
+
+async function fetchSaved() {
+  const { data, error } = await cloud.from('wealth_data').select('data').eq('user_id', user.id).maybeSingle();
+  if (error) throw error;
+  if (data && !isValid(data.data)) throw new Error('The saved data could not be read.');
+  return data?.data ?? { sample: false, accounts: [], months: [] };
+}
+async function openAccount(nextUser) {
+  user = nextUser;
+  demoChosen.set(false);
+  if ($('auth').open) $('auth').close();
+  if ($('dialog').open) $('dialog').close();
+  queue = [];
+  $('ai-status').textContent = $('csv-status').textContent = '';
+  $('loading-text').textContent = 'Loading your accounts…';
+  $('loading-actions').hidden = true;
+  show('loading');
+  try {
+    state = await fetchSaved();
+    shownYear = null;
+    openGroups.clear();
+    show('app');
+  } catch (err) {
+    console.error('Load failed', err.message);
+    $('loading-text').textContent = 'Your accounts could not be loaded. Nothing has been changed.';
+    $('loading-actions').hidden = false;
+  }
+}
+// Pick up changes made on another device, so that an old tab doesn't overwrite them.
+document.addEventListener('visibilitychange', async () => {
+  const idle = () => user && !unsaved && !saving && !$('dialog').open && !document.querySelector('main').hidden;
+  if (document.visibilityState !== 'visible' || !idle()) return;
+  const before = state, snapshot = JSON.stringify(state);
+  try {
+    const latest = await fetchSaved();
+    if (idle() && state === before && JSON.stringify(state) === snapshot) { state = latest; render(); }
+  } catch { /* Keep what is on screen. The next save reports any problem. */ }
+});
+
+async function signOut(button) {
+  if (unsaved && !saving) saveToAccount();
+  if (saving) await saving;
+  if (unsaved && button.dataset.sure !== 'yes') {
+    button.dataset.sure = 'yes';
+    button.textContent = 'Lose unsaved changes? Press again';
+    return;
+  }
+  unsaved = false;
+  const { error } = await cloud.auth.signOut({ scope: 'local' });
+  if (error) saveStatus('Sign-out didn’t finish. Check your connection and try again.', true);
+  // The SIGNED_OUT event reloads the page, which clears the balances from memory.
+}
+
+let authMode = 'signin';
+function openAuth(mode) {
+  authMode = mode;
+  const create = mode === 'create';
+  $('auth-title').textContent = create ? 'Create an account' : 'Sign in';
+  $('auth-go').textContent = create ? 'Create account' : 'Sign in';
+  $('auth-switch').textContent = create ? 'Already have an account? Sign in' : 'New here? Create an account';
+  $('auth-hint').hidden = !create;
+  $('auth-password').autocomplete = create ? 'new-password' : 'current-password';
+  $('google-box').hidden = !config.googleSignIn;
+  $('auth-error').textContent = '';
+  if (!$('auth').open) $('auth').showModal();
+  $('auth-email').focus();
+}
+const AUTH_ERRORS = {
+  invalid_credentials: 'That email and password don’t match an account.',
+  user_already_exists: 'That email already has an account. Sign in instead.',
+  email_address_invalid: 'That email address was not accepted. Please check it.',
+  weak_password: 'Choose a longer or less common password.',
+  email_not_confirmed: 'Confirm your email first, using the link we sent you.',
+  over_request_rate_limit: 'Too many tries. Wait a few minutes and try again.',
+};
+const authMessage = (err) => AUTH_ERRORS[err.code] ?? 'That didn’t work just now. Please try again, or use the demo.';
+
+$('auth-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('auth-email').value.trim(), password = $('auth-password').value;
+  const fail = (msg) => { $('auth-error').textContent = msg; };
+  if (!email || !$('auth-email').checkValidity()) { fail('Enter your email address.'); return $('auth-email').focus(); }
+  if (!password) { fail('Enter your password.'); return $('auth-password').focus(); }
+  if (authMode === 'create' && password.length < 8) { fail('Use at least 8 characters for the password.'); return $('auth-password').focus(); }
+  fail('');
+  $('auth-go').disabled = true;
+  try {
+    const { data, error } = authMode === 'create'
+      ? await cloud.auth.signUp({ email, password })
+      : await cloud.auth.signInWithPassword({ email, password });
+    if (error) return fail(authMessage(error));
+    $('auth-password').value = '';
+    // With a session, the SIGNED_IN event opens the account.
+    if (!data.session) fail('Check your email for a link to finish creating your account.');
+  } catch (err) {
+    fail(authMessage(err));
+  } finally {
+    $('auth-go').disabled = false;
+  }
+});
+$('google').addEventListener('click', async () => {
+  const { error } = await cloud.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+  if (error) $('auth-error').textContent = authMessage(error);
+});
+$('auth-switch').addEventListener('click', () => openAuth(authMode === 'create' ? 'signin' : 'create'));
+$('auth-cancel').addEventListener('click', () => $('auth').close());
+$('auth').addEventListener('close', () => { $('auth-password').value = ''; });
+$('sign-in').addEventListener('click', () => openAuth('signin'));
+$('welcome-sign-in').addEventListener('click', () => openAuth('signin'));
+$('welcome-create').addEventListener('click', () => openAuth('create'));
+$('try-demo').addEventListener('click', () => { demoChosen.set(true); show('app'); scrollTo(0, 0); });
+$('sign-out').addEventListener('click', (e) => signOut(e.target));
+$('loading-sign-out').addEventListener('click', (e) => signOut(e.target));
+$('retry').addEventListener('click', () => openAccount(user));
+$('copy-demo').addEventListener('click', () => { state = load(); shownYear = null; save(); render(); });
+
+if (!cloud) {
+  show('app');
+} else {
+  $('loading-text').textContent = 'Opening WealthRings…';
+  show('loading');
+  const query = new URLSearchParams(location.search);
+  const cameBackWithError = query.has('error') || new URLSearchParams(location.hash.slice(1)).has('error');
+  // Supabase calls must not be awaited inside this callback, so the work starts just after it.
+  cloud.auth.onAuthStateChange((event, session) => {
+    setTimeout(() => {
+      if (session) {
+        if (user && user.id !== session.user.id) { unsaved = false; return location.reload(); }
+        if (!user) openAccount(session.user);
+      } else if (event === 'SIGNED_OUT') {
+        if (user) { unsaved = false; location.reload(); }
+      } else if (event === 'INITIAL_SESSION') {
+        show(demoChosen.get() ? 'app' : 'welcome');
+        if (cameBackWithError) {
+          history.replaceState(null, '', location.pathname);
+          openAuth('signin');
+          $('auth-error').textContent = 'Google sign-in didn’t finish. Please try again, or use your email.';
+        }
+      }
+    });
+  });
+}
 </script>
 </body>
 </html>
