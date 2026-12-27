@@ -156,9 +156,6 @@ dialog label > :is(input, select) { margin-top: 4px; font-weight: 400; font-size
 .another { display: block; }
 .say { background: #eaf3ed; border: 2px solid var(--brand); border-radius: 14px; padding: 18px; margin-top: 18px; }
 .say h3 { font-size: 19px; color: var(--brand); padding: 0; }
-.mic { display: inline-flex; align-items: center; gap: 8px; }
-.mic svg { width: 18px; height: 18px; flex: none; }
-.mic.on { background: var(--error); border-color: var(--error); color: #fff; }
 .which { margin-top: 12px; }
 .x { background: none; border: 0; border-radius: 9px; width: 44px; height: 44px; font-size: 22px; line-height: 1; color: var(--muted); }
 a.btn { display: inline-block; text-decoration: none; }
@@ -266,7 +263,7 @@ a.btn { display: inline-block; text-decoration: none; }
     <h2 id="how-title">Set up in three steps</h2>
     <ol>
       <li><h3>Pick your accounts</h3><p>Checking, savings, 401(k), HSA, 529, brokerage, home, credit cards and loans.</p></li>
-      <li><h3>Add your balances</h3><p>Say them, type them, or import an Excel or CSV file. Add up to 5 past years if you like.</p></li>
+      <li><h3>Add your balances</h3><p>Describe them in a sentence, type them in, or import an Excel or CSV file. Add up to 5 past years if you like.</p></li>
       <li><h3>See what changed</h3><p>Your net worth, what you own and what you owe, for each year.</p></li>
     </ol>
     <p class="muted">WealthRings is a learning project, not financial advice. Please use sample numbers only. <a href="privacy.html">Privacy</a></p>
@@ -290,7 +287,7 @@ a.btn { display: inline-block; text-decoration: none; }
     <p class="muted" id="setup-note"></p>
     <div id="choose">
       <div class="choices">
-        <button class="choice" id="choose-type" type="button"><strong>Add my accounts</strong>Tick the accounts you have, then say or type the balances.</button>
+        <button class="choice" id="choose-type" type="button"><strong>Add my accounts</strong>Tick the accounts you have, then add the balances.</button>
         <button class="choice" id="choose-file" type="button"><strong>Import a file</strong>Use an Excel or CSV file. You check everything before it’s saved.</button>
       </div>
       <button class="link" id="setup-skip" type="button">I’ll do this later</button>
@@ -343,16 +340,15 @@ a.btn { display: inline-block; text-decoration: none; }
     </form>
     <form id="fill-form" novalidate>
       <div class="say">
-        <h3 id="say-title"></h3>
-        <p>List your accounts in one go, with the bank if you have more than one of a kind. We fill in the rows, and you check them.</p>
+        <h3>Don’t want to fill in every box? Describe it in one go</h3>
+        <p>List your accounts in a sentence or two, with the bank if you have more than one of a kind. We fill in the rows, and you check them.</p>
         <textarea id="say-text" rows="4" maxlength="1000" aria-label="Describe your balances" placeholder="I have $8,200 in checking at Chase, my 401(k) went from $98,000 to $118,000, and I owe $2,000 on my credit card"></textarea>
         <div class="actions">
-          <button class="btn mic" id="say-mic" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button>
-          <button class="btn alt" id="say-go" type="button">Fill in the list for me</button>
+          <button class="btn" id="say-go" type="button">Fill in the list for me</button>
         </div>
         <p class="status" id="say-status" role="status"></p>
         <div id="say-which"></div>
-        <p class="hint">Your words and account names go to Google Gemini. When you speak, your browser turns speech into text and may use its maker’s service. <a href="privacy.html" target="_blank">Privacy</a></p>
+        <p class="hint">Your words and account names go to Google Gemini. <a href="privacy.html" target="_blank">Privacy</a></p>
       </div>
       <label id="fill-year-box" class="muted" style="display:inline-block;margin-top:14px">Year <select class="year" id="fill-year"></select></label>
       <div class="rows" id="rows"></div>
@@ -434,12 +430,11 @@ a.btn { display: inline-block; text-decoration: none; }
 
   <section class="card" aria-labelledby="ai-title">
     <h2 id="ai-title">Quick update: tell us what changed</h2>
-    <p class="muted">Say it or type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
+    <p class="muted">Type it in your own words. AI fills in the details, and you check them before anything is saved.</p>
     <form id="ai-form">
       <textarea id="ai-text" rows="2" maxlength="1000" aria-label="Describe your balance change" placeholder="My 401(k) went from $118,000 to $126,000 this year"></textarea>
       <div class="actions">
         <button class="btn" id="ai-go">Read my update</button>
-        <button class="btn alt mic" id="ai-mic" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Speak</span></button>
         <button class="btn alt" type="button" id="manual">Type it in myself</button>
       </div>
     </form>
@@ -992,7 +987,6 @@ function openUpdateAll() {
   drawSetup();
 }
 function closeSetup() {
-  stopListening();
   draft = null;
   show('app');
   scrollTo(0, 0);
@@ -1007,13 +1001,12 @@ function drawSetup() {
   $('pick-form').hidden = !pick;
   $('fill-form').hidden = pick || !typing;
   $('pick-error').textContent = $('fill-error').textContent = '';
-  stopListening();
   if (!typing) return drawImport();
   if (draft.first && !pick) draft.year = draft.years[draft.step - 2];
   const y = draft.year, past = draft.first && y !== THIS_YEAR, next = draft.first ? draft.years[draft.step - 1] : undefined;
   $('setup-step').textContent = draft.first ? (pick ? 'Step 1' : `Step ${draft.step} of ${draft.years.length + 1}`) : '';
   $('setup-title').textContent = pick ? 'What do you have?' : draft.first ? (past ? `Now go back to ${y}` : `Your ${y} balances`) : 'Update all balances';
-  $('setup-note').textContent = pick ? 'Tick everything that applies. Got two of something, such as checking at two banks? Add the second on the next screen. You can also say your balances there instead of typing them.'
+  $('setup-note').textContent = pick ? 'Tick everything that applies. Got two of something, such as checking at two banks? Add the second on the next screen. You can also describe your balances there in one go.'
     : past ? `The end of ${y} is filled in from the start of ${y + 1}, so you only need the start of ${y}. Use 0 if you didn’t have the account yet, and leave anything you don’t know blank.`
     : `Don’t know a starting balance? Leave it blank. Use 0 if the account was opened that year. ${draft.first ? 'You can rename any account.' : 'Accounts you leave blank keep their last known balance.'} Please use sample numbers only.`;
   $('fill-go').textContent = next ? `Next: ${next}` : 'Save all balances';
@@ -1380,102 +1373,10 @@ $('review-form').addEventListener('submit', (e) => {
   $('template').href = URL.createObjectURL(new Blob([lines.map((l) => l.join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' }));
 }
 
-/* ---------- Say it or type it: AI fills in the rows ---------- */
-const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-let listening = null;
-function stopListening() { listening?.abort(); }
-// Stops the microphone and waits for the last words to arrive.
-function finishListening() {
-  const heard = listening;
-  if (!heard) return null;
-  return new Promise((resolve) => {
-    heard.addEventListener('end', resolve, { once: true });
-    setTimeout(() => { heard.abort(); if (listening === heard) heard.dispatchEvent(new Event('end')); resolve(); }, 2000);
-    heard.stop();
-  });
-}
-// The browser's speech feature isn't dependable on iPhone and iPad: it can repeat words, or go deaf after the first use.
-// The microphone on Apple's own keyboard types into the same box, so Speak leads there instead.
-const isApplePhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/* ---------- Describe it: AI fills in the rows ---------- */
 function showStatus(node, msg, error) {
   node.className = 'status' + (error ? ' error' : '');
   node.textContent = msg;
-}
-// The browser turns speech into text, which lands in the text box for the person to check first.
-// On Android, live results repeat everything said so far ("my", "my Chase", "my Chase checking"), so there we wait for the finished phrase.
-const isAndroid = /android/i.test(navigator.userAgent);
-// Joins what the browser heard. A phrase that repeats or continues the one before it replaces it.
-function joinSpeech(results) {
-  const wordsOf = (t) => t.toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
-  const kept = [];
-  let lastIsFinal = true;
-  for (const { text, final } of results) {
-    const phrase = text.trim();
-    if (!phrase) continue;
-    const now = wordsOf(phrase), last = wordsOf(kept.at(-1) ?? '');
-    const same = last.findIndex((w, i) => w !== now[i]);
-    // The newest words are often corrected, such as "has 8 thousand" to "has $8,000". Finished phrases aren't, so
-    // "I owe $2,000" and then "I owe $20,000 on my car loan" stay as two debts.
-    const continues = last.length && (same < 0 || (!lastIsFinal && same >= last.length - 2 && now[same]?.startsWith(last[same])));
-    if (!continues && last.length && now.every((w, i) => w === last[i])) continue;
-    if (continues) kept[kept.length - 1] = phrase; else kept.push(phrase);
-    lastIsFinal = final;
-  }
-  return kept.join(' ');
-}
-function addMic(button, box, status) {
-  if (isApplePhone) {
-    button.hidden = false;
-    // Above the box, because the open keyboard covers what is below it.
-    const hint = el('p', { className: 'status' });
-    hint.setAttribute('role', 'status');
-    box.before(hint);
-    button.addEventListener('click', () => {
-      box.focus();
-      showStatus(hint, 'Tap the microphone on your keyboard, say your balances, then check the words. No microphone there? Turn on Dictation in Settings, under General, then Keyboard.');
-    });
-    return;
-  }
-  if (!Speech) return;
-  button.hidden = false;
-  const label = button.querySelector('span');
-  const listeningText = `Listening… ${isAndroid ? 'Your words appear when you pause. ' : ''}Press Stop when you’re done.`;
-  button.addEventListener('click', () => {
-    if (listening) return listening.stop();
-    const heard = new Speech(), before = box.value.trim();
-    let problem = '', words = '';
-    Object.assign(heard, { lang: 'en-US', continuous: true, interimResults: !isAndroid });
-    // Some browsers open the microphone but send no sound, and give no error.
-    const quiet = setTimeout(() => showStatus(status, 'Listening, but I can’t hear any words yet. You can also press Stop, tap the box, and use the microphone on your keyboard.'), 8000);
-    heard.addEventListener('result', (e) => {
-      if (listening !== heard) return;
-      clearTimeout(quiet);
-      words = joinSpeech([...e.results].map((x) => ({ text: x[0].transcript, final: x.isFinal })));
-      box.value = `${before} ${words}`.trim().slice(0, box.maxLength);
-      showStatus(status, listeningText);
-    });
-    heard.addEventListener('error', (e) => {
-      if (e.error === 'aborted') return;
-      problem = e.error === 'not-allowed' ? 'The microphone is blocked for this site. Allow it in your browser, or type instead.'
-        : e.error === 'no-speech' ? 'I didn’t hear anything. Press Speak to try again, or type instead.'
-        : 'Speaking isn’t working in this browser right now. You can type instead.';
-    });
-    heard.addEventListener('end', () => {
-      clearTimeout(quiet);
-      listening = null;
-      button.classList.remove('on');
-      label.textContent = 'Speak';
-      if (problem) showStatus(status, problem, true);
-      else if (status.textContent.startsWith('Listening')) {
-        showStatus(status, words ? 'Check the words above and fix any that are wrong. Press Speak to add more.' : 'I didn’t hear anything. Press Speak to try again, or tap the box and use the microphone on your keyboard.', !words);
-      }
-    });
-    try { heard.start(); } catch { clearTimeout(quiet); return showStatus(status, 'Speaking isn’t working in this browser right now. You can type instead.', true); }
-    listening = heard;
-    button.classList.add('on');
-    label.textContent = 'Stop';
-    showStatus(status, listeningText);
-  });
 }
 async function askAi(text, accounts, year) {
   let res;
@@ -1546,7 +1447,7 @@ function fillFrom(updates) {
   const showDone = () => {
     const n = draft.rows.filter((r) => Object.values(r.cells).some((c) => c.ai)).length, left = $('say-which').children.length;
     const other = [...new Set(updates.map((u) => u.year))].filter((y) => y !== draft.year);
-    showStatus($('say-status'), [n && `Filled in ${n} account${n === 1 ? '' : 's'}. Please check the green rows, because AI can mishear or misread.`, other.length && `Some of it is for ${other.join(', ')}.`, left && (left === 1 ? 'One question first:' : `${left} questions first:`)].filter(Boolean).join(' '));
+    showStatus($('say-status'), [n && `Filled in ${n} account${n === 1 ? '' : 's'}. Please check the green rows, because AI can misread.`, other.length && `Some of it is for ${other.join(', ')}.`, left && (left === 1 ? 'One question first:' : `${left} questions first:`)].filter(Boolean).join(' '));
   };
   showDone();
   (unclear.length ? $('say-status') : $('rows').querySelector('.row.ai') ?? $('say-status')).scrollIntoView({ block: 'center' });
@@ -1556,18 +1457,10 @@ function resetSay() {
   $('say-status').textContent = '';
   $('say-which').replaceChildren();
 }
-$('say-title').textContent = Speech ? 'Don’t want to type it all? Just say it' : 'Don’t want to fill in every box? Describe it in one go';
-addMic($('say-mic'), $('say-text'), $('say-status'));
-addMic($('ai-mic'), $('ai-text'), $('ai-status'));
 
 $('say-go').addEventListener('click', async () => {
-  if (listening) {
-    $('say-go').disabled = true;
-    await finishListening();
-    $('say-go').disabled = false;
-  }
   const text = $('say-text').value.trim(), status = $('say-status'), mine = draft;
-  if (!text) { showStatus(status, 'Say or type something first.', true); return $('say-text').focus(); }
+  if (!text) { showStatus(status, 'Type something first.', true); return $('say-text').focus(); }
   $('say-go').disabled = true;
   showStatus(status, 'Filling in your list…');
   try {
@@ -1585,13 +1478,8 @@ $('say-go').addEventListener('click', async () => {
 // The quick update opens the same list, with the changed rows filled in and highlighted.
 $('ai-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (listening) {
-    $('ai-go').disabled = true;
-    await finishListening();
-    $('ai-go').disabled = false;
-  }
   const text = $('ai-text').value.trim(), status = $('ai-status');
-  if (!text) { showStatus(status, 'Say or type something first.', true); return $('ai-text').focus(); }
+  if (!text) { showStatus(status, 'Type something first.', true); return $('ai-text').focus(); }
   $('ai-go').disabled = true;
   showStatus(status, 'Reading your update…');
   try {
