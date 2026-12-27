@@ -1281,9 +1281,10 @@ function readBalances(raw) {
   const nameAt = head.findIndex((t, i) => i !== typeAt && i !== bankAt && isLabel(t) && !isNumber(t));
   if (head.some((t) => isLabel(t) && isNumber(t))) notes.push('Ignored the account number column. WealthRings never needs account numbers.');
   // Our own download has "Start of 2026" next to "End of 2026" for every year, and both are kept as they are.
+  // A person can add a later year with only its end. Its start then comes from the end of the year before.
   const starts = new Map(head.flatMap((t, i) => (/^start of \d{4}$/i.test(t) ? [[Number(t.slice(-4)), i]] : [])));
   const ends = head.filter((t) => /^end of \d{4}$/i.test(t)).map((t) => Number(t.slice(-4)));
-  const paired = starts.size > 0 && starts.size === ends.length && ends.every((y) => starts.has(y)) && columns.filter(Boolean).length === starts.size * 2;
+  const paired = starts.size > 0 && [...starts.keys()].every((y) => ends.includes(y)) && columns.filter(Boolean).length === starts.size + ends.length;
   if (paired) for (const i of starts.values()) columns[i] = null;
   const byYear = new Map();
   columns.forEach((c, i) => { if (c) byYear.set(c.year, [...(byYear.get(c.year) ?? []), { ...c, i }]); });
