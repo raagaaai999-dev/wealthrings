@@ -63,6 +63,7 @@ main > * { min-width: 0; }
 .parts li strong { display: block; font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; }
 .big { font-size: 52px; font-weight: 650; line-height: 1.15; letter-spacing: -.5px; }
 .change { align-self: flex-start; font-weight: 600; margin: 8px 0 12px; padding: 5px 12px; border-radius: 20px; background: rgb(255 255 255 / .16); }
+#sheet-head h2, #sheet-head .btn { white-space: nowrap; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .canvas { position: relative; height: 250px; }
 .btn { background: var(--brand); color: #fff; border: 1px solid var(--brand); border-radius: 9px; padding: 10px 16px; font-weight: 600; font-size: 15px; }
@@ -225,6 +226,9 @@ a.btn { display: inline-block; text-decoration: none; }
   .card { padding: 16px; }
   .hero, .sheet { grid-template-columns: minmax(0, 1fr); }
   .sheet { gap: 12px; }
+  #sheet-head { gap: 8px; }
+  #sheet-head .btn { padding-inline: 14px; }
+  #sheet-head .wide { display: none; }
   .sheet .side { margin: -16px -16px 12px; padding: 12px 16px; }
   .parts ul { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .parts li { display: flex; justify-content: space-between; font-size: 15px; }
@@ -434,10 +438,10 @@ a.btn { display: inline-block; text-decoration: none; }
 
   <div class="head" id="sheet-head">
     <div>
-      <h2>Balance sheet, end of <span id="sheet-year"></span></h2>
+      <h2>Balance sheet · <span id="sheet-year"></span></h2>
       <button class="link" id="toggle-all" type="button">Show all accounts</button>
     </div>
-    <button class="btn" id="update-all" type="button">Update all balances</button>
+    <button class="btn" id="update-all" type="button" aria-label="Update all balances">Update all<span class="wide"> balances</span></button>
   </div>
   <div class="sheet" id="sheet">
     <section class="card" aria-labelledby="assets-title">
