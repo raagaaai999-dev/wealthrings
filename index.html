@@ -233,8 +233,7 @@ a.btn { display: inline-block; text-decoration: none; }
         <button class="choice" id="choose-type" type="button"><strong>Add my accounts</strong>Tick the accounts you have, then say or type the balances.</button>
         <button class="choice" id="choose-file" type="button"><strong>Import a file</strong>Use an Excel or CSV file. You check everything before it’s saved.</button>
       </div>
-      <button class="link" id="setup-demo" type="button">Use the demo accounts instead</button>
-      <button class="link" id="setup-skip" type="button">Skip for now</button>
+      <button class="link" id="setup-skip" type="button">I’ll do this later</button>
     </div>
     <div id="file-step">
       <div class="filebox">
@@ -719,6 +718,8 @@ function render() {
   $('sample-pill').hidden = !state.sample;
   const empty = !state.accounts.length;
   $('empty-account').hidden = !empty;
+  // Sample accounts would be saved into a signed-in person's own account.
+  $('copy-demo').hidden = Boolean(user);
   $('hero').hidden = $('sheet-head').hidden = $('sheet').hidden = empty;
   $('cash-box').hidden = $('cash-more').hidden = !state.months.length;
   $('year').replaceChildren(...(list.length ? list : [y]).toReversed().map((n) => new Option(n, n, false, n === y)));
@@ -1731,15 +1732,12 @@ $('try-demo').addEventListener('click', () => { demoChosen.set(true); show('app'
 $('sign-out').addEventListener('click', (e) => signOut(e.target));
 $('loading-sign-out').addEventListener('click', (e) => signOut(e.target));
 $('retry').addEventListener('click', () => openAccount(user));
-for (const id of ['copy-demo', 'setup-demo']) {
-  $(id).addEventListener('click', () => {
-    const demo = load();
-    state = demo.accounts.length ? demo : freshSample();
-    shownYear = null;
-    save();
-    closeSetup();
-  });
-}
+$('copy-demo').addEventListener('click', () => {
+  state = freshSample();
+  shownYear = null;
+  save();
+  closeSetup();
+});
 
 if (!cloud) {
   show('app');
