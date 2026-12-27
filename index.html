@@ -42,6 +42,12 @@ main > * { min-width: 0; }
 .now .big { font-size: min(var(--size, 52px), calc(160cqw / var(--length, 8))); }
 .now .muted { color: #d3e3d8; }
 .now .link { color: #fff; align-self: flex-start; }
+/* The circle is small, but the button around it is big enough to tap. */
+.titled { display: flex; align-items: center; }
+.info { width: 44px; height: 44px; margin: -10px 0; padding: 0; display: grid; place-items: center; background: none; border: 0; color: inherit; cursor: pointer; flex: none; }
+.info span { width: 22px; height: 22px; border: 2px solid currentColor; border-radius: 50%; font: 700 13px/18px Georgia, serif; text-align: center; }
+.info:hover span, .info[aria-expanded="true"] span { background: #fff; color: var(--deep); border-color: #fff; }
+.note { margin: 10px 0 6px; padding: 8px 12px; border-radius: 10px; background: #fff; color: var(--text); font-size: 14px; }
 .now select { background: #fff; color: var(--text); border-color: #fff; }
 .now :focus-visible { outline-color: #fff; }
 .rings-art { position: absolute; width: 300px; right: -130px; bottom: -190px; opacity: .14; }
@@ -392,12 +398,16 @@ a.btn { display: inline-block; text-decoration: none; }
     <div class="now">
       <svg class="rings-art" viewBox="0 0 200 200" fill="none" stroke="#fff" stroke-width="5" aria-hidden="true"><circle cx="100" cy="100" r="96"/><circle cx="98" cy="102" r="78"/><circle cx="96" cy="103" r="60"/><circle cx="95" cy="104" r="43"/><circle cx="94" cy="105" r="27"/><circle cx="93" cy="106" r="12"/></svg>
       <div class="head">
-        <h2 id="nw-title">Total net worth</h2>
+        <div class="titled">
+          <h2 id="nw-title">Total net worth</h2>
+          <button class="info" id="nw-info" type="button" aria-label="What the change in balances includes" aria-expanded="false" aria-controls="nw-note"><span aria-hidden="true">i</span></button>
+        </div>
         <select class="year" id="year" aria-label="Year shown"></select>
       </div>
+      <p class="note" id="nw-note" hidden>The change in balances includes money you added, not only growth.</p>
       <div class="big" id="net"></div>
       <div class="change" id="net-change"></div>
-      <p class="muted">Change in balances, including money you added.</p>
+      <p class="muted" id="net-label">Change in balances</p>
       <p class="muted" id="missing" style="margin-top:8px" hidden></p>
       <button class="link" id="update-stale" type="button" hidden>Update all balances</button>
     </div>
@@ -824,6 +834,7 @@ function render() {
   $('net').textContent = money(t.end);
   $('net').style.setProperty('--length', $('net').textContent.length);
   const arrow = t.change > 0 ? '▲ ' : t.change < 0 ? '▼ ' : '';
+  $('net-label').hidden = !t.known;
   $('net-change').textContent = !t.known ? `Add starting balances to see the change in ${y}` : t.change ? `${arrow}${money(Math.abs(t.change))}${t.start > 0 ? ` (${Math.abs(t.change / t.start * 100).toFixed(1)}%)` : ''} in ${y}` : `No change in ${y}`;
   const count = (n, one, many) => `${n} account${n === 1 ? ` ${one}` : `s ${many}`}`;
   const notes = [];
@@ -1824,6 +1835,9 @@ $('auth-cancel').addEventListener('click', () => $('auth').close());
 $('auth').addEventListener('close', () => { $('auth-password').value = ''; });
 $('sign-in').addEventListener('click', () => openAuth('signin'));
 $('welcome-create').addEventListener('click', () => openAuth('create'));
+const showNote = (on) => { $('nw-note').hidden = !on; $('nw-info').setAttribute('aria-expanded', on); };
+$('nw-info').addEventListener('click', () => showNote($('nw-note').hidden));
+$('nw-info').addEventListener('keydown', (e) => { if (e.key === 'Escape') showNote(false); });
 $('try-demo').addEventListener('click', () => { demoChosen.set(true); show('app'); scrollTo(0, 0); });
 $('sign-out').addEventListener('click', (e) => signOut(e.target));
 $('loading-sign-out').addEventListener('click', (e) => signOut(e.target));
