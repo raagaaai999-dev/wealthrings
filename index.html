@@ -1579,7 +1579,7 @@ $('say-mic').addEventListener('click', async () => {
     try {
       const { heard, unsure, updates } = await askAi({ audio: await toBase64(toWav(take)) }, draft.rows, draft.year);
       if (draft !== mine) return;
-      const said = heard ? `I heard: “${heard}”` : '';
+      const said = heard ? `I heard: “${heard}”.` : '';
       const missing = unsure.length ? `I wasn’t sure about: ${unsure.join('; ')}. Please type ${unsure.length === 1 ? 'that' : 'those'} in.` : '';
       if (!updates.length) return showStatus(status, [said, missing || (heard ? 'I couldn’t find a balance in that.' : 'I couldn’t make out any words. Please try again, or type instead.')].filter(Boolean).join(' '), true);
       fillFrom(updates);
