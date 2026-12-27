@@ -2068,8 +2068,9 @@ function leaveTour() {
   demoChosen.set(true);
   closeSetup();
 }
+const isDoubleTap = () => Date.now() - tour.drawnAt < 400;
 function nextTourStep() {
-  if (Date.now() - tour.drawnAt < 400) return; // The second tap of a double tap.
+  if (isDoubleTap()) return;
   if (tour.step === TOUR.length - 1) return leaveTour();
   tour.step++;
   drawTour();
@@ -2078,6 +2079,7 @@ $('try-demo').addEventListener('click', (e) => { e.stopPropagation(); startTour(
 $('tour-next').addEventListener('click', nextTourStep);
 $('tour-skip').addEventListener('click', () => {
   if (tour.step < TOUR.length - 1) return leaveTour();
+  if (isDoubleTap()) return; // On narrow phones, this link is where Finish was.
   stopTour();
   show('welcome');
   openAuth('create');
