@@ -592,14 +592,36 @@ a.btn { display: inline-block; text-decoration: none; }
       <p class="or">or use your email</p>
     </div>
     <label>Email<input id="auth-email" type="email" autocomplete="email" maxlength="254"></label>
-    <label>Password<input id="auth-password" type="password" maxlength="72"></label>
-    <p class="hint" id="auth-hint">Use at least 8 characters, and keep it somewhere safe. Password reset isn’t available yet.</p>
+    <p class="muted" id="auth-reset-note" style="margin-top:10px" hidden>We’ll email you a link to choose a new password.</p>
+    <label id="auth-password-box">Password<input id="auth-password" type="password" maxlength="72"></label>
+    <p class="hint" id="auth-hint">Use at least 8 characters.</p>
+    <button class="link" type="button" id="auth-forgot">Forgot password?</button>
     <p class="form-error" id="auth-error" role="alert"></p>
+    <p class="status" id="auth-sent" role="status"></p>
     <div class="actions">
       <button class="btn" id="auth-go"></button>
       <button class="btn alt" type="button" id="auth-cancel">Cancel</button>
     </div>
     <button class="link" type="button" id="auth-switch"></button>
+  </form>
+</dialog>
+
+<dialog id="newpass" aria-labelledby="newpass-title">
+  <form id="newpass-form" novalidate>
+    <h2 id="newpass-title">Choose a new password</h2>
+    <div id="newpass-fields">
+      <p class="muted" style="margin-top:10px">For <strong id="newpass-email"></strong></p>
+      <input id="newpass-user" type="email" autocomplete="username" hidden>
+      <label>New password<input id="newpass-one" type="password" autocomplete="new-password" maxlength="72"></label>
+      <p class="hint">Use at least 8 characters.</p>
+      <label>Type it again<input id="newpass-two" type="password" autocomplete="new-password" maxlength="72"></label>
+    </div>
+    <p class="form-error" id="newpass-error" role="alert"></p>
+    <p class="status" id="newpass-done" role="status"></p>
+    <div class="actions">
+      <button class="btn" id="newpass-go">Save new password</button>
+      <button class="btn alt" type="button" id="newpass-cancel">Not now</button>
+    </div>
   </form>
 </dialog>
 
@@ -1906,13 +1928,17 @@ $('remove-go').addEventListener('click', async () => {
 let authMode = 'signin';
 function openAuth(mode) {
   authMode = mode;
-  const create = mode === 'create';
-  $('auth-title').textContent = create ? 'Create an account' : 'Sign in';
-  $('auth-go').textContent = create ? 'Create account' : 'Sign in';
-  $('auth-switch').textContent = create ? 'Already have an account? Sign in' : 'New here? Create an account';
+  const create = mode === 'create', forgot = mode === 'forgot';
+  $('auth-title').textContent = forgot ? 'Reset your password' : create ? 'Create an account' : 'Sign in';
+  $('auth-go').textContent = forgot ? 'Email me a link' : create ? 'Create account' : 'Sign in';
+  $('auth-switch').textContent = forgot ? 'Back to sign in' : create ? 'Already have an account? Sign in' : 'New here? Create an account';
+  $('auth-reset-note').hidden = !forgot;
+  $('auth-password-box').hidden = forgot;
+  $('auth-forgot').hidden = mode !== 'signin';
+  $('auth-sent').textContent = '';
   $('auth-hint').hidden = !create;
   $('auth-password').autocomplete = create ? 'new-password' : 'current-password';
-  $('google-box').hidden = !config.googleSignIn;
+  $('google-box').hidden = forgot || !config.googleSignIn;
   $('auth-error').textContent = '';
   if (!$('auth').open) $('auth').showModal();
   $('auth-email').focus();
@@ -1924,14 +1950,75 @@ const AUTH_ERRORS = {
   weak_password: 'Choose a longer or less common password.',
   email_not_confirmed: 'Confirm your email first, using the link we sent you.',
   over_request_rate_limit: 'Too many tries. Wait a few minutes and try again.',
+  over_email_send_rate_limit: 'We can’t send another email just yet. Wait a few minutes and try again.',
+  email_address_not_authorized: 'We can’t send email to that address yet.',
+  same_password: 'That’s your current password. Choose a different one.',
 };
 const authMessage = (err) => AUTH_ERRORS[err.code] ?? 'That didn’t work just now. Please try again, or use the demo.';
+
+async function sendReset(email, fail) {
+  fail('');
+  $('auth-sent').textContent = '';
+  $('auth-go').disabled = true;
+  try {
+    const { error } = await cloud.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (error) return fail(authMessage(error));
+    if (authMode !== 'forgot') return;
+    // The same words whether or not the account exists, so that nobody can use this to look people up.
+    $('auth-sent').textContent = `If ${email} has an account, a link is on its way. Open it in this browser. If you don’t see it, check your spam folder.`;
+    $('auth-reset-note').hidden = true;
+    $('auth-go').textContent = 'Send it again';
+  } catch (err) {
+    fail(authMessage(err));
+  } finally {
+    $('auth-go').disabled = false;
+  }
+}
+
+// Opens after someone follows the link in a reset email. By then the link has signed them in.
+function openNewPassword(email) {
+  $('newpass-email').textContent = $('newpass-user').value = email ?? '';
+  $('newpass-error').textContent = $('newpass-done').textContent = '';
+  $('newpass-fields').hidden = false;
+  $('newpass-go').textContent = 'Save new password';
+  $('newpass-cancel').hidden = false;
+  if (!$('newpass').open) $('newpass').showModal();
+  $('newpass-one').focus();
+}
+$('newpass-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if ($('newpass-fields').hidden) return $('newpass').close();
+  const one = $('newpass-one').value, two = $('newpass-two').value;
+  const fail = (msg, id) => { $('newpass-error').textContent = msg; if (id) $(id).focus(); };
+  if (one.length < 8) return fail('Use at least 8 characters.', 'newpass-one');
+  if (one !== two) return fail('The two passwords don’t match.', 'newpass-two');
+  fail('');
+  $('newpass-go').disabled = true;
+  try {
+    const { error } = await cloud.auth.updateUser({ password: one });
+    if (error) return fail(AUTH_ERRORS[error.code] ?? 'Your password wasn’t changed. Please try again.');
+    // Anyone who was signed in with the old password has to sign in again.
+    const { error: others } = await cloud.auth.signOut({ scope: 'others' }).catch((err) => ({ error: err }));
+    $('newpass-one').value = $('newpass-two').value = '';
+    $('newpass-fields').hidden = $('newpass-cancel').hidden = true;
+    $('newpass-done').textContent = 'Your password is changed, and you’re signed in.' + (others ? ' Other devices may still be signed in.' : ' Other devices have been signed out.');
+    $('newpass-go').textContent = 'See my accounts';
+  } catch {
+    fail('Your password wasn’t changed. Check your connection and try again.');
+  } finally {
+    $('newpass-go').disabled = false;
+    if ($('newpass-fields').hidden) $('newpass-go').focus();
+  }
+});
+$('newpass-cancel').addEventListener('click', () => $('newpass').close());
+$('newpass').addEventListener('close', () => { $('newpass-one').value = $('newpass-two').value = ''; });
 
 $('auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('auth-email').value.trim(), password = $('auth-password').value;
   const fail = (msg) => { $('auth-error').textContent = msg; };
   if (!email || !$('auth-email').checkValidity()) { fail('Enter your email address.'); return $('auth-email').focus(); }
+  if (authMode === 'forgot') return sendReset(email, fail);
   if (!password) { fail('Enter your password.'); return $('auth-password').focus(); }
   if (authMode === 'create' && password.length < 8) { fail('Use at least 8 characters for the password.'); return $('auth-password').focus(); }
   fail('');
@@ -1954,7 +2041,8 @@ $('google').addEventListener('click', async () => {
   const { error } = await cloud.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
   if (error) $('auth-error').textContent = authMessage(error);
 });
-$('auth-switch').addEventListener('click', () => openAuth(authMode === 'create' ? 'signin' : 'create'));
+$('auth-switch').addEventListener('click', () => openAuth(authMode === 'signin' ? 'create' : 'signin'));
+$('auth-forgot').addEventListener('click', () => openAuth('forgot'));
 $('auth-cancel').addEventListener('click', () => $('auth').close());
 $('auth').addEventListener('close', () => { $('auth-password').value = ''; });
 $('sign-in').addEventListener('click', () => openAuth('signin'));
@@ -2143,13 +2231,18 @@ if (!cloud) {
   $('loading-text').textContent = 'Opening WealthRings…';
   show('loading');
   const query = new URLSearchParams(location.search);
-  const cameBackWithError = query.has('error') || new URLSearchParams(location.hash.slice(1)).has('error');
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const cameBackWithError = query.has('error') || hash.has('error');
+  const badLink = (query.get('error_code') ?? hash.get('error_code')) === 'otp_expired';
+  const cameWithCode = query.has('code');
   // Supabase calls must not be awaited inside this callback, so the work starts just after it.
   cloud.auth.onAuthStateChange((event, session) => {
     setTimeout(() => {
       if (session) {
         if (user && user.id !== session.user.id) return startOver();
         if (!user) openAccount(session.user);
+        // Other open tabs hear about the reset too, but only the one that opened the link asks for a new password.
+        if (event === 'PASSWORD_RECOVERY' && cameWithCode) openNewPassword(session.user.email);
       } else if (event === 'SIGNED_OUT') {
         if (user) startOver();
       } else if (event === 'INITIAL_SESSION') {
@@ -2161,7 +2254,12 @@ if (!cloud) {
             $('welcome-notice').hidden = false;
           }
         } catch { /* Storage is blocked. */ }
-        if (cameBackWithError) {
+        if (badLink || (cameWithCode && !cameBackWithError)) {
+          // The link was used, is too old, or was opened in a different browser from the one that asked for it.
+          history.replaceState(null, '', location.pathname);
+          openAuth('forgot');
+          $('auth-error').textContent = badLink ? 'That link has expired or was already used. Send yourself a new one.' : 'That link only works in the browser you asked from. Open it there, or send a new one from here.';
+        } else if (cameBackWithError) {
           history.replaceState(null, '', location.pathname);
           openAuth('signin');
           $('auth-error').textContent = 'Google sign-in didn’t finish. Please try again, or use your email.';

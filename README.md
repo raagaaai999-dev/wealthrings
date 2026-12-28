@@ -26,7 +26,10 @@ The app runs without login until `config.js` is filled in.
 3. In Supabase under Authentication, set the Site URL to the live address. Turn off "Confirm email" unless you have set up your own email sender, because the built-in one only reaches your own team.
 4. For Google, add a Google client ID and secret in Supabase, then set `googleSignIn: true` in `config.js`.
 
-Password reset is not built yet.
+Password reset ("Forgot password?") needs two more settings in Supabase, under Authentication:
+
+- **URL Configuration:** add every address the app runs on to the redirect list, or the emailed link opens the Site URL instead.
+- **SMTP:** connect an email service. Until then, Supabase only emails people on your own Supabase team.
 
 ## Demo data
 
