@@ -19,7 +19,7 @@ Live app: https://wealthrings.vercel.app/
 
 ## Turn on login (optional)
 
-The app runs without login until `config.js` is filled in.
+The landing page and demo work without login. Until `config.js` is filled in, or when a network blocks the sign-in files, the sign-in buttons say that sign-in isn't available.
 
 1. Create a [Supabase](https://supabase.com/dashboard) project. In its SQL Editor, run `supabase/setup.sql` once, then `supabase/delete-account.sql` once. They create the table, the rules that keep each person's data private, and the "Delete my account" action.
 2. Put the project URL and the **publishable** key in `config.js`. Both are safe to be public. Never add a secret key.

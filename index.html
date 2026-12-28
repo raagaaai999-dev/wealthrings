@@ -584,6 +584,14 @@ a.btn { display: inline-block; text-decoration: none; }
     <button class="link" id="tour-skip" type="button"></button>
   </div>
 </section>
+<dialog id="offline" aria-labelledby="offline-title">
+  <h2 id="offline-title">Sign-in isn’t available here</h2>
+  <p style="margin-top:10px">Your network may be blocking it. Try another network or your phone. The demo works without an account.</p>
+  <div class="actions">
+    <button class="btn" id="offline-demo" type="button">Try the demo</button>
+    <button class="btn alt" id="offline-close" type="button">Close</button>
+  </div>
+</dialog>
 <dialog id="auth" aria-labelledby="auth-title">
   <form id="auth-form" novalidate>
     <h2 id="auth-title"></h2>
@@ -1766,8 +1774,8 @@ function show(view) {
   $('setup').hidden = view !== 'setup';
   document.querySelector('main').hidden = document.querySelector('footer').hidden = view !== 'app';
   $('sample-pill').hidden = view !== 'app' || !state.sample;
-  $('sign-in').hidden = !cloud || Boolean(user) || Boolean(tour) || view === 'loading';
-  $('exit-demo').hidden = !cloud || Boolean(user) || !['app', 'setup'].includes(view);
+  $('sign-in').hidden = Boolean(user) || Boolean(tour) || view === 'loading';
+  $('exit-demo').hidden = Boolean(user) || !['app', 'setup'].includes(view);
   $('sign-out').hidden = $('user-email').hidden = !user || view === 'welcome';
   $('delete-account').hidden = !user;
   $('reset').hidden = Boolean(user); // It would replace a signed-in person's own balances.
@@ -1782,7 +1790,7 @@ function goHome() {
   if (!$('loading').hidden) return;
   if (tour) stopTour();
   else if (draft?.dirty && !confirm('Leave without saving these balances?')) return;
-  if (user || !cloud) return closeSetup();
+  if (user) return closeSetup();
   draft = null;
   demoChosen.set(false);
   show('welcome');
@@ -1905,6 +1913,8 @@ $('remove-go').addEventListener('click', async () => {
 
 let authMode = 'signin';
 function openAuth(mode) {
+  // Some work networks block the sign-in service. The tour's practice sign-up doesn't need it.
+  if (!cloud && !tour) return $('offline').showModal();
   authMode = mode;
   const create = mode === 'create';
   $('auth-title').textContent = create ? 'Create an account' : 'Sign in';
@@ -1957,6 +1967,7 @@ $('google').addEventListener('click', async () => {
 $('auth-switch').addEventListener('click', () => openAuth(authMode === 'create' ? 'signin' : 'create'));
 $('auth-cancel').addEventListener('click', () => $('auth').close());
 $('auth').addEventListener('close', () => { $('auth-password').value = ''; });
+$('offline-close').addEventListener('click', () => $('offline').close());
 $('sign-in').addEventListener('click', () => openAuth('signin'));
 $('welcome-create').addEventListener('click', () => openAuth('create'));
 const showNote = (on) => { $('nw-note').hidden = !on; $('nw-info').setAttribute('aria-expanded', on); };
@@ -2112,6 +2123,7 @@ function nextTourStep() {
   drawTour();
 }
 $('try-demo').addEventListener('click', (e) => { e.stopPropagation(); startTour(); }); // This tap isn't one for the tour itself.
+$('offline-demo').addEventListener('click', (e) => { e.stopPropagation(); $('offline').close(); goHome(); if (!$('welcome').hidden) startTour(); });
 $('tour-next').addEventListener('click', nextTourStep);
 $('tour-skip').addEventListener('click', () => {
   if (tour.step < TOUR.length - 1) return leaveTour();
@@ -2130,8 +2142,9 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (tour && e.key === 'Escape') { e.preventDefault(); leaveTour(); } });
 $('auth').addEventListener('cancel', (e) => { if (tour) { e.preventDefault(); leaveTour(); } });
 
+const openSignedOut = () => show(demoChosen.get() ? 'app' : 'welcome');
 if (!cloud) {
-  show('app');
+  openSignedOut();
 } else {
   // Reload at the top. Otherwise the browser can put the next page back at the old scroll position.
   const startOver = () => {
@@ -2142,6 +2155,8 @@ if (!cloud) {
   };
   $('loading-text').textContent = 'Opening WealthRings…';
   show('loading');
+  // A blocked network can leave an old login waiting for an answer. If one still comes, the account opens then.
+  setTimeout(() => { if (!user && !$('loading').hidden) openSignedOut(); }, 6000);
   const query = new URLSearchParams(location.search);
   const cameBackWithError = query.has('error') || new URLSearchParams(location.hash.slice(1)).has('error');
   // Supabase calls must not be awaited inside this callback, so the work starts just after it.
@@ -2153,7 +2168,8 @@ if (!cloud) {
       } else if (event === 'SIGNED_OUT') {
         if (user) startOver();
       } else if (event === 'INITIAL_SESSION') {
-        show(demoChosen.get() ? 'app' : 'welcome');
+        if ($('loading').hidden) return; // The wait above ended first, so leave the visitor where they are.
+        openSignedOut();
         try {
           if (sessionStorage.getItem(NOTICE_FLAG)) {
             sessionStorage.removeItem(NOTICE_FLAG);
